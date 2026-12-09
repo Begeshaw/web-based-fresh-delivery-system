@@ -27,6 +27,58 @@ AS $$
     );
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role_name = 'admin' AND is_super_admin = TRUE AND is_active = TRUE
+    );
+$$;
+
+-- Trigger: Protects Super Admin account from being modified, disabled, or deleted by any other user
+CREATE OR REPLACE FUNCTION public.protect_super_admin()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.is_super_admin = TRUE THEN
+            RAISE EXCEPTION 'Protected Super Admin account cannot be deleted.';
+        END IF;
+        RETURN OLD;
+    END IF;
+
+    IF TG_OP = 'UPDATE' AND OLD.is_super_admin = TRUE THEN
+        IF auth.uid() IS NOT NULL AND auth.uid() <> OLD.id THEN
+            RAISE EXCEPTION 'Protected Super Admin cannot be modified by another user.';
+        END IF;
+        IF NEW.is_super_admin = FALSE OR NEW.role_name <> 'admin' OR NEW.is_active = FALSE THEN
+            RAISE EXCEPTION 'Super Admin privileges and active status cannot be revoked.';
+        END IF;
+    END IF;
+
+    IF NEW.is_super_admin = TRUE AND (TG_OP = 'INSERT' OR OLD.is_super_admin = FALSE) THEN
+        IF auth.uid() IS NOT NULL AND NOT public.is_super_admin() THEN
+            RAISE EXCEPTION 'Only an existing Super Admin or server migration can grant Super Admin privileges.';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_super_admin ON public.profiles;
+CREATE TRIGGER trg_protect_super_admin
+    BEFORE INSERT OR UPDATE OR DELETE ON public.profiles
+    FOR EACH ROW EXECUTE FUNCTION public.protect_super_admin();
+
 CREATE OR REPLACE FUNCTION public.current_farmer_id()
 RETURNS UUID
 LANGUAGE sql

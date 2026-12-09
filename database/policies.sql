@@ -55,21 +55,32 @@ DROP POLICY IF EXISTS "profiles_select_own_or_admin" ON public.profiles;
 CREATE POLICY "profiles_select_own_or_admin" ON public.profiles
     FOR SELECT USING (
         id = auth.uid()
-        OR public.is_admin()
+        OR public.is_super_admin()
+        OR (public.is_admin() AND is_super_admin = FALSE)
         OR EXISTS (SELECT 1 FROM public.farmer_profiles fp WHERE fp.user_id = profiles.id AND fp.verification_status = 'verified')
     );
 
 DROP POLICY IF EXISTS "profiles_update_own" ON public.profiles;
 CREATE POLICY "profiles_update_own" ON public.profiles
-    FOR UPDATE USING (id = auth.uid() OR public.is_admin())
+    FOR UPDATE USING (
+        id = auth.uid()
+        OR public.is_super_admin()
+        OR (public.is_admin() AND is_super_admin = FALSE)
+    )
     WITH CHECK (
-        public.is_admin()
+        public.is_super_admin()
+        OR (public.is_admin() AND is_super_admin = FALSE)
         OR (
             id = auth.uid()
             AND role_name = (SELECT p.role_name FROM public.profiles p WHERE p.id = auth.uid())
             AND is_active = (SELECT p.is_active FROM public.profiles p WHERE p.id = auth.uid())
+            AND is_super_admin = (SELECT p.is_super_admin FROM public.profiles p WHERE p.id = auth.uid())
         )
     );
+
+DROP POLICY IF EXISTS "profiles_delete_super_admin" ON public.profiles;
+CREATE POLICY "profiles_delete_super_admin" ON public.profiles
+    FOR DELETE USING (public.is_super_admin() AND is_super_admin = FALSE);
 
 -- ----------------------------------------------------------------------------
 -- 4. FARMER PROFILES (Public sees verified farms; Farmer manages own; Admin manages all)
@@ -276,6 +287,14 @@ CREATE POLICY "reviews_insert_customer" ON public.reviews
               AND oi.farmer_id = reviews.farmer_id
         )
     );
+
+DROP POLICY IF EXISTS "reviews_delete_super_admin" ON public.reviews;
+CREATE POLICY "reviews_delete_super_admin" ON public.reviews
+    FOR DELETE USING (public.is_super_admin());
+
+DROP POLICY IF EXISTS "orders_delete_super_admin" ON public.orders;
+CREATE POLICY "orders_delete_super_admin" ON public.orders
+    FOR DELETE USING (public.is_super_admin());
 
 -- ----------------------------------------------------------------------------
 -- 16. NOTIFICATIONS (User reads & marks own as read)

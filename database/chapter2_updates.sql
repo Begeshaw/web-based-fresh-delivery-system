@@ -1,4 +1,6 @@
--- Chapter 2 Requirements & Business Rules Migration Patch
+-- Chapter 2 + Super Admin Migration Patch
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE public.profiles SET is_super_admin = TRUE, role_name = 'admin', is_active = TRUE WHERE lower(email) = 'heranbegashaw@gmail.com';
 ALTER TABLE public.delivery_profiles ADD COLUMN IF NOT EXISTS rejection_reason TEXT, ADD COLUMN IF NOT EXISTS verified_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
 ALTER TABLE public.delivery_profiles ALTER COLUMN verification_status SET DEFAULT 'pending';
 DO  BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'wallet_ledger_balance_non_negative') THEN ALTER TABLE public.wallet_ledger ADD CONSTRAINT wallet_ledger_balance_non_negative CHECK (balance_after_etb >= 0); END IF; END ;
@@ -31,6 +33,58 @@ AS $$
         WHERE id = auth.uid() AND role_name = 'admin' AND is_active = TRUE
     );
 $$;
+
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role_name = 'admin' AND is_super_admin = TRUE AND is_active = TRUE
+    );
+$$;
+
+-- Trigger: Protects Super Admin account from being modified, disabled, or deleted by any other user
+CREATE OR REPLACE FUNCTION public.protect_super_admin()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.is_super_admin = TRUE THEN
+            RAISE EXCEPTION 'Protected Super Admin account cannot be deleted.';
+        END IF;
+        RETURN OLD;
+    END IF;
+
+    IF TG_OP = 'UPDATE' AND OLD.is_super_admin = TRUE THEN
+        IF auth.uid() IS NOT NULL AND auth.uid() <> OLD.id THEN
+            RAISE EXCEPTION 'Protected Super Admin cannot be modified by another user.';
+        END IF;
+        IF NEW.is_super_admin = FALSE OR NEW.role_name <> 'admin' OR NEW.is_active = FALSE THEN
+            RAISE EXCEPTION 'Super Admin privileges and active status cannot be revoked.';
+        END IF;
+    END IF;
+
+    IF NEW.is_super_admin = TRUE AND (TG_OP = 'INSERT' OR OLD.is_super_admin = FALSE) THEN
+        IF auth.uid() IS NOT NULL AND NOT public.is_super_admin() THEN
+            RAISE EXCEPTION 'Only an existing Super Admin or server migration can grant Super Admin privileges.';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_super_admin ON public.profiles;
+CREATE TRIGGER trg_protect_super_admin
+    BEFORE INSERT OR UPDATE OR DELETE ON public.profiles
+    FOR EACH ROW EXECUTE FUNCTION public.protect_super_admin();
 
 CREATE OR REPLACE FUNCTION public.current_farmer_id()
 RETURNS UUID
@@ -1157,21 +1211,32 @@ DROP POLICY IF EXISTS "profiles_select_own_or_admin" ON public.profiles;
 CREATE POLICY "profiles_select_own_or_admin" ON public.profiles
     FOR SELECT USING (
         id = auth.uid()
-        OR public.is_admin()
+        OR public.is_super_admin()
+        OR (public.is_admin() AND is_super_admin = FALSE)
         OR EXISTS (SELECT 1 FROM public.farmer_profiles fp WHERE fp.user_id = profiles.id AND fp.verification_status = 'verified')
     );
 
 DROP POLICY IF EXISTS "profiles_update_own" ON public.profiles;
 CREATE POLICY "profiles_update_own" ON public.profiles
-    FOR UPDATE USING (id = auth.uid() OR public.is_admin())
+    FOR UPDATE USING (
+        id = auth.uid()
+        OR public.is_super_admin()
+        OR (public.is_admin() AND is_super_admin = FALSE)
+    )
     WITH CHECK (
-        public.is_admin()
+        public.is_super_admin()
+        OR (public.is_admin() AND is_super_admin = FALSE)
         OR (
             id = auth.uid()
             AND role_name = (SELECT p.role_name FROM public.profiles p WHERE p.id = auth.uid())
             AND is_active = (SELECT p.is_active FROM public.profiles p WHERE p.id = auth.uid())
+            AND is_super_admin = (SELECT p.is_super_admin FROM public.profiles p WHERE p.id = auth.uid())
         )
     );
+
+DROP POLICY IF EXISTS "profiles_delete_super_admin" ON public.profiles;
+CREATE POLICY "profiles_delete_super_admin" ON public.profiles
+    FOR DELETE USING (public.is_super_admin() AND is_super_admin = FALSE);
 
 -- ----------------------------------------------------------------------------
 -- 4. FARMER PROFILES (Public sees verified farms; Farmer manages own; Admin manages all)
@@ -1378,6 +1443,14 @@ CREATE POLICY "reviews_insert_customer" ON public.reviews
               AND oi.farmer_id = reviews.farmer_id
         )
     );
+
+DROP POLICY IF EXISTS "reviews_delete_super_admin" ON public.reviews;
+CREATE POLICY "reviews_delete_super_admin" ON public.reviews
+    FOR DELETE USING (public.is_super_admin());
+
+DROP POLICY IF EXISTS "orders_delete_super_admin" ON public.orders;
+CREATE POLICY "orders_delete_super_admin" ON public.orders
+    FOR DELETE USING (public.is_super_admin());
 
 -- ----------------------------------------------------------------------------
 -- 16. NOTIFICATIONS (User reads & marks own as read)

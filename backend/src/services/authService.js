@@ -1,4 +1,5 @@
 const { supabaseAnon, supabaseAdmin } = require('../config/supabase');
+const { isSuperAdminProfile } = require('../middleware/auth');
 const { AppError } = require('../middleware/errorHandler');
 const { isValidEmail, isValidEthiopianPhone } = require('../middleware/validate');
 
@@ -61,6 +62,9 @@ async function loginUser(email, password) {
 
     if (profile && !profile.is_active) {
         throw new AppError('Your account is currently deactivated. Contact an administrator.', 403);
+    }
+    if (profile) {
+        profile.is_super_admin = isSuperAdminProfile(profile);
     }
 
     let farmerProfile = null;

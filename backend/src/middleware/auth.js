@@ -1,5 +1,14 @@
+const config = require('../config/env');
 const { supabaseAdmin, createUserClient } = require('../config/supabase');
 const { AppError, asyncHandler } = require('./errorHandler');
+
+function isSuperAdminProfile(profile) {
+    if (!profile || profile.role_name !== 'admin' || !profile.is_active) return false;
+    return Boolean(
+        profile.is_super_admin === true ||
+        (config.superAdminEmail && profile.email?.toLowerCase() === config.superAdminEmail)
+    );
+}
 
 /**
  * Verifies Supabase JWT via Auth server and loads authoritative profile & role from PostgreSQL.
@@ -36,6 +45,9 @@ const requireAuth = asyncHandler(async (req, _res, next) => {
         throw new AppError('Account is deactivated. Contact an administrator.', 403);
     }
 
+    const superAdminFlag = isSuperAdminProfile(profile);
+    profile.is_super_admin = superAdminFlag;
+
     let farmerProfile = null;
     let deliveryProfile = null;
 
@@ -58,6 +70,7 @@ const requireAuth = asyncHandler(async (req, _res, next) => {
     req.token = token;
     req.user = user;
     req.profile = profile;
+    req.isSuperAdmin = superAdminFlag;
     req.farmerProfile = farmerProfile;
     req.deliveryProfile = deliveryProfile;
     req.supabase = createUserClient(token);
@@ -76,4 +89,11 @@ function requireRole(...allowedRoles) {
     };
 }
 
-module.exports = { requireAuth, requireRole };
+function requireSuperAdmin(req, _res, next) {
+    if (!req.profile || !req.isSuperAdmin) {
+        return next(new AppError('Forbidden: Super Admin privileges required.', 403));
+    }
+    next();
+}
+
+module.exports = { requireAuth, requireRole, requireSuperAdmin, isSuperAdminProfile };

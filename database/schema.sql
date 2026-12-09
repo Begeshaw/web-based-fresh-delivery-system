@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     kebele_id UUID REFERENCES public.kebeles(id) ON DELETE SET NULL,
     address_detail TEXT,
     preferred_language TEXT NOT NULL DEFAULT 'en' CHECK (preferred_language IN ('en', 'om', 'am')),
+    is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     is_sample_data BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

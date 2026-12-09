@@ -31,5 +31,6 @@ module.exports = {
     chapaBaseUrl: process.env.CHAPA_BASE_URL || 'https://api.chapa.co/v1',
     frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
     backendUrl: process.env.BACKEND_URL || `http://localhost:${Number(process.env.PORT || 5000)}`,
+    superAdminEmail: (process.env.SUPER_ADMIN_EMAIL || 'heranbegashaw@gmail.com').trim().toLowerCase(),
     isChapaConfigured
 };

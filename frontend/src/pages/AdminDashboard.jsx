@@ -8,12 +8,20 @@ import { formatDate, formatEtb } from '../utils/formatters';
 
 export default function AdminDashboard() {
     const { profile } = useAuth();
-    const { showToast } = useToast();
+    const { showToast, confirmDialog } = useToast();
+    const isSuperAdmin = Boolean(profile?.is_super_admin);
 
     const [activeTab, setActiveTab] = useState('overview');
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [assignSelections, setAssignSelections] = useState({});
+
+    // Super Admin: Create User form
+    const [newUserEmail, setNewUserEmail] = useState('');
+    const [newUserName, setNewUserName] = useState('');
+    const [newUserPhone, setNewUserPhone] = useState('');
+    const [newUserPassword, setNewUserPassword] = useState('');
+    const [newUserRole, setNewUserRole] = useState('customer');
 
     // Category form
     const [catName, setCatName] = useState('');
@@ -90,6 +98,87 @@ export default function AdminDashboard() {
             a.download = `chirofreshdelivery-backup-${new Date().toISOString().slice(0, 10)}.json`;
             a.click();
             showToast('Database backup exported (NFR-10).');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const handleCreateUser = async (e) => {
+        e.preventDefault();
+        try {
+            await apiRequest('/api/admin/users', {
+                method: 'POST',
+                body: JSON.stringify({
+                    email: newUserEmail,
+                    full_name: newUserName,
+                    phone: newUserPhone,
+                    password: newUserPassword,
+                    role_name: newUserRole
+                })
+            });
+            setNewUserEmail(''); setNewUserName(''); setNewUserPhone(''); setNewUserPassword(''); setNewUserRole('customer');
+            showToast('User created by Super Admin.');
+            await loadAll();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const handleChangeUserRole = async (userId, nextRole) => {
+        try {
+            await apiRequest(`/api/admin/users/${encodeURIComponent(userId)}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ role_name: nextRole })
+            });
+            showToast('User role updated.');
+            await loadAll();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const handleDeleteUser = async (u) => {
+        const ok = await confirmDialog({
+            title: 'Delete User Account',
+            message: `Permanently delete ${u.full_name} (${u.email})? This cannot be undone.`,
+            confirmText: 'Delete User',
+            danger: true
+        });
+        if (!ok) return;
+        try {
+            await apiRequest(`/api/admin/users/${encodeURIComponent(u.id)}`, { method: 'DELETE' });
+            showToast('User deleted.');
+            await loadAll();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const handleDeleteEntity = async (endpoint, label) => {
+        const ok = await confirmDialog({
+            title: `Delete ${label}`,
+            message: `Delete this ${label.toLowerCase()}?`,
+            confirmText: 'Delete',
+            danger: true
+        });
+        if (!ok) return;
+        try {
+            await apiRequest(endpoint, { method: 'DELETE' });
+            showToast(`${label} deleted.`);
+            await loadAll();
+        } catch (err) {
+            showToast(err.message, 'warning');
+        }
+    };
+
+    const handleOrderStatusAdmin = async (orderId, order_status) => {
+        try {
+            await apiRequest(`/api/admin/orders/${encodeURIComponent(orderId)}/status`, {
+                method: 'PATCH',
+                body: JSON.stringify({ order_status })
+            });
+            showToast('Order status updated.');
+            await loadAll();
         } catch (err) {
             showToast(err.message, 'error');
         }
@@ -213,7 +302,7 @@ export default function AdminDashboard() {
                 <aside className="dashboard-sidebar">
                     <div className="sidebar-profile">
                         <strong>{profile?.full_name || 'Administrator'}</strong>
-                        <small>Protected Admin Role</small>
+                        <small>{isSuperAdmin ? '👑 Protected Super Admin' : 'Administrator'}</small>
                     </div>
                     <ul className="sidebar-nav">
                         {tabs.map(([id, label]) => (
@@ -264,25 +353,75 @@ export default function AdminDashboard() {
 
                             {activeTab === 'users' && (
                                 <section className="tab-panel active">
-                                    <div className="dashboard-header"><h1>Manage Users (Customers, Farmers, Delivery)</h1></div>
+                                    <div className="dashboard-header"><h1>Manage Users (Customers, Farmers, Delivery &amp; Admins)</h1></div>
+                                    {isSuperAdmin && (
+                                        <form className="card" style={{ marginBottom: '1.25rem' }} onSubmit={handleCreateUser}>
+                                            <h3 style={{ marginBottom: '0.75rem', color: 'var(--secondary)' }}>👑 Super Admin: Create User or Admin</h3>
+                                            <div className="form-row">
+                                                <div className="form-group"><label>Full Name *</label><input type="text" className="form-control" value={newUserName} onChange={(e) => setNewUserName(e.target.value)} required minLength={2} /></div>
+                                                <div className="form-group"><label>Email *</label><input type="email" className="form-control" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} required /></div>
+                                            </div>
+                                            <div className="form-row">
+                                                <div className="form-group"><label>Phone</label><input type="tel" className="form-control" value={newUserPhone} onChange={(e) => setNewUserPhone(e.target.value)} placeholder="+2519..." /></div>
+                                                <div className="form-group"><label>Password (min 8 chars) *</label><input type="password" className="form-control" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} required minLength={8} /></div>
+                                            </div>
+                                            <div className="form-row" style={{ alignItems: 'end' }}>
+                                                <div className="form-group" style={{ marginBottom: 0 }}>
+                                                    <label>Role</label>
+                                                    <select className="form-control" value={newUserRole} onChange={(e) => setNewUserRole(e.target.value)}>
+                                                        <option value="customer">Customer</option>
+                                                        <option value="farmer">Farmer</option>
+                                                        <option value="delivery">Delivery Personnel</option>
+                                                        <option value="admin">Regular Admin</option>
+                                                    </select>
+                                                </div>
+                                                <button type="submit" className="btn btn-primary btn-sm">+ Create User</button>
+                                            </div>
+                                        </form>
+                                    )}
                                     <div className="table-wrap">
                                         <table className="data-table">
-                                            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Sample?</th><th>Status</th><th>Action</th></tr></thead>
+                                            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Sample?</th><th>Status</th><th>Actions</th></tr></thead>
                                             <tbody>
                                                 {data.users.map(u => (
                                                     <tr key={u.id}>
-                                                        <td><strong>{u.full_name}</strong></td>
+                                                        <td>
+                                                            <strong>{u.full_name}</strong>
+                                                            {u.is_super_admin && <span className="badge badge-test" style={{ marginLeft: '0.4rem' }}>👑 Super Admin</span>}
+                                                        </td>
                                                         <td>{u.email}</td>
                                                         <td>{u.phone || '—'}</td>
-                                                        <td><span className="badge badge-info">{u.role_name}</span></td>
+                                                        <td>
+                                                            {isSuperAdmin && !u.is_super_admin ? (
+                                                                <select className="form-control" style={{ maxWidth: '130px', padding: '0.25rem 0.4rem' }} value={u.role_name} onChange={(e) => handleChangeUserRole(u.id, e.target.value)}>
+                                                                    <option value="customer">customer</option>
+                                                                    <option value="farmer">farmer</option>
+                                                                    <option value="delivery">delivery</option>
+                                                                    <option value="admin">admin</option>
+                                                                </select>
+                                                            ) : (
+                                                                <span className="badge badge-info">{u.role_name}</span>
+                                                            )}
+                                                        </td>
                                                         <td>{u.is_sample_data ? <span className="badge badge-neutral">Sample</span> : 'Registered'}</td>
                                                         <td>{u.is_active ? <span className="badge badge-success">Active</span> : <span className="badge badge-danger">Disabled</span>}</td>
-                                                        <td>
-                                                            {u.role_name !== 'admin' ? (
-                                                                <button type="button" className="btn btn-sm btn-outline" onClick={() => toggleUser(u.id, u.is_active)}>
-                                                                    {u.is_active ? 'Disable' : 'Enable'}
-                                                                </button>
-                                                            ) : '—'}
+                                                        <td style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                                            {u.is_super_admin ? (
+                                                                <span className="badge badge-test">Protected</span>
+                                                            ) : (
+                                                                <>
+                                                                    {(isSuperAdmin || u.role_name !== 'admin') && (
+                                                                        <button type="button" className="btn btn-sm btn-outline" onClick={() => toggleUser(u.id, u.is_active)}>
+                                                                            {u.is_active ? 'Disable' : 'Enable'}
+                                                                        </button>
+                                                                    )}
+                                                                    {isSuperAdmin && (
+                                                                        <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteUser(u)}>
+                                                                            Delete
+                                                                        </button>
+                                                                    )}
+                                                                </>
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -355,10 +494,15 @@ export default function AdminDashboard() {
                                                         <td>{formatEtb(p.price_etb)} / {p.unit}</td>
                                                         <td>{p.available_quantity}</td>
                                                         <td>{p.is_available ? <span className="badge badge-success">Available</span> : <span className="badge badge-neutral">Hidden</span>}</td>
-                                                        <td>
+                                                        <td style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                                                             <button type="button" className="btn btn-sm btn-outline" onClick={() => toggleProduct(p.id, p.is_available)}>
                                                                 {p.is_available ? 'Disable' : 'Enable'}
                                                             </button>
+                                                            {isSuperAdmin && (
+                                                                <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteEntity(`/api/admin/products/${encodeURIComponent(p.id)}`, 'Product')}>
+                                                                    Delete
+                                                                </button>
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -388,13 +532,20 @@ export default function AdminDashboard() {
                                     </form>
                                     <div className="table-wrap">
                                         <table className="data-table">
-                                            <thead><tr><th>Icon</th><th>Name</th><th>Afaan Oromo</th><th>Amharic</th><th>Slug</th><th>Status</th></tr></thead>
+                                            <thead><tr><th>Icon</th><th>Name</th><th>Afaan Oromo</th><th>Amharic</th><th>Slug</th><th>Status</th>{isSuperAdmin && <th>Action</th>}</tr></thead>
                                             <tbody>
                                                 {data.categories.map(c => (
                                                     <tr key={c.id}>
                                                         <td>{c.icon || '🌱'}</td><td><strong>{c.name}</strong></td><td>{c.name_om || '—'}</td><td>{c.name_am || '—'}</td>
                                                         <td><code>{c.slug}</code></td>
                                                         <td>{c.is_active ? <span className="badge badge-success">Active</span> : <span className="badge badge-danger">Inactive</span>}</td>
+                                                        {isSuperAdmin && (
+                                                            <td>
+                                                                <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteEntity(`/api/admin/categories/${encodeURIComponent(c.id)}`, 'Category')}>
+                                                                    Delete
+                                                                </button>
+                                                            </td>
+                                                        )}
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -408,7 +559,7 @@ export default function AdminDashboard() {
                                     <div className="dashboard-header"><h1>Monitor All Orders</h1></div>
                                     <div className="table-wrap">
                                         <table className="data-table">
-                                            <thead><tr><th>Order #</th><th>Customer</th><th>Kebele</th><th>Total</th><th>Order Status</th><th>Payment</th><th>Created</th></tr></thead>
+                                            <thead><tr><th>Order #</th><th>Customer</th><th>Kebele</th><th>Total</th><th>Order Status</th><th>Payment</th><th>Created</th>{isSuperAdmin && <th>Super Admin CRUD</th>}</tr></thead>
                                             <tbody>
                                                 {data.orders.map(o => (
                                                     <tr key={o.id}>
@@ -419,6 +570,16 @@ export default function AdminDashboard() {
                                                         <td><StatusBadge status={o.order_status} /></td>
                                                         <td><StatusBadge status={o.payment_status} /></td>
                                                         <td>{formatDate(o.created_at)}</td>
+                                                        {isSuperAdmin && (
+                                                            <td style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                                                                <select className="form-control" style={{ maxWidth: '140px', padding: '0.25rem 0.4rem' }} value={o.order_status} onChange={(e) => handleOrderStatusAdmin(o.id, e.target.value)}>
+                                                                    {['pending', 'accepted', 'preparing', 'ready_for_pickup', 'out_for_delivery', 'delivered', 'cancelled', 'rejected'].map(st => (
+                                                                        <option key={st} value={st}>{st}</option>
+                                                                    ))}
+                                                                </select>
+                                                                <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteEntity(`/api/admin/orders/${encodeURIComponent(o.id)}`, 'Order')}>Delete</button>
+                                                            </td>
+                                                        )}
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -596,7 +757,7 @@ export default function AdminDashboard() {
                                     <div className="dashboard-header"><h1>Customer Feedback &amp; Ratings</h1></div>
                                     <div className="table-wrap">
                                         <table className="data-table">
-                                            <thead><tr><th>Customer</th><th>Product</th><th>Farmer</th><th>Rating</th><th>Comment</th><th>Date</th></tr></thead>
+                                            <thead><tr><th>Customer</th><th>Product</th><th>Farmer</th><th>Rating</th><th>Comment</th><th>Date</th>{isSuperAdmin && <th>Action</th>}</tr></thead>
                                             <tbody>
                                                 {data.reviews.length ? data.reviews.map(r => (
                                                     <tr key={r.id}>
@@ -606,8 +767,13 @@ export default function AdminDashboard() {
                                                         <td>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</td>
                                                         <td>{r.comment || ''}</td>
                                                         <td>{formatDate(r.created_at)}</td>
+                                                        {isSuperAdmin && (
+                                                            <td>
+                                                                <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteEntity(`/api/admin/reviews/${encodeURIComponent(r.id)}`, 'Review')}>Delete</button>
+                                                            </td>
+                                                        )}
                                                     </tr>
-                                                )) : <tr><td colSpan={6}>No customer reviews yet.</td></tr>}
+                                                )) : <tr><td colSpan={isSuperAdmin ? 7 : 6}>No customer reviews yet.</td></tr>}
                                             </tbody>
                                         </table>
                                     </div>
@@ -643,10 +809,15 @@ export default function AdminDashboard() {
                                                         <td>{formatEtb(k.delivery_fee)}</td>
                                                         <td>{k.estimated_minutes} min</td>
                                                         <td>{k.is_active ? <span className="badge badge-success">Active</span> : <span className="badge badge-danger">Inactive</span>}</td>
-                                                        <td>
+                                                        <td style={{ display: 'flex', gap: '0.35rem' }}>
                                                             <button type="button" className="btn btn-sm btn-outline" onClick={() => toggleKebele(k.id, k.is_active)}>
                                                                 {k.is_active ? 'Disable' : 'Enable'}
                                                             </button>
+                                                            {isSuperAdmin && (
+                                                                <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteEntity(`/api/admin/kebeles/${encodeURIComponent(k.id)}`, 'Kebele')}>
+                                                                    Delete
+                                                                </button>
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 ))}
