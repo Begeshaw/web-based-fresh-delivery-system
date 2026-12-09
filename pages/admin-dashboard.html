@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrator Dashboard • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small>Administrator Control Panel</small></span>
+            </a>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-shell">
+        <aside class="dashboard-sidebar">
+            <div class="sidebar-profile">
+                <strong id="sidebar-admin-name">Administrator</strong>
+                <small>Protected Admin Role</small>
+            </div>
+            <ul class="sidebar-nav" id="admin-nav">
+                <li><button type="button" class="active" data-tab="overview">📊 Overview</button></li>
+                <li><button type="button" data-tab="users">👥 Manage Users</button></li>
+                <li><button type="button" data-tab="verify-farmers">✅ Verify Farmers</button></li>
+                <li><button type="button" data-tab="products">🥬 Manage Products</button></li>
+                <li><button type="button" data-tab="categories">🏷 Categories</button></li>
+                <li><button type="button" data-tab="orders">📦 Manage Orders</button></li>
+                <li><button type="button" data-tab="deliveries">🚚 Delivery Assignments</button></li>
+                <li><button type="button" data-tab="payments">💳 Payments</button></li>
+                <li><button type="button" data-tab="ledger">📒 Wallet Ledger</button></li>
+                <li><button type="button" data-tab="reports">📈 Reports</button></li>
+                <li><button type="button" data-tab="feedback">⭐ Customer Feedback</button></li>
+                <li><button type="button" data-tab="settings">⚙ Settings &amp; Kebeles</button></li>
+            </ul>
+        </aside>
+
+        <main class="dashboard-main">
+            <section class="tab-panel active" id="tab-overview">
+                <div class="dashboard-header">
+                    <h1>System Overview</h1>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-admin-refresh">🔄 Refresh All Data</button>
+                </div>
+                <div class="kpi-grid" id="admin-kpis"></div>
+                <div class="card">
+                    <h3 style="margin-bottom:0.75rem;color:var(--secondary);">Pending Farmer Verifications</h3>
+                    <div id="admin-pending-summary"></div>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="tab-users">
+                <div class="dashboard-header"><h1>Manage Users (Customers, Farmers, Delivery)</h1></div>
+                <div class="table-wrap" id="admin-users-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-verify-farmers">
+                <div class="dashboard-header"><h1>Verify Farmer Applications</h1></div>
+                <div class="table-wrap" id="admin-farmers-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-products">
+                <div class="dashboard-header"><h1>Monitor All Agricultural Products</h1></div>
+                <div class="table-wrap" id="admin-products-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-categories">
+                <div class="dashboard-header"><h1>Manage Product Categories</h1></div>
+                <form id="admin-cat-form" class="card" style="margin-bottom:1.25rem;max-width:720px;">
+                    <div class="form-row">
+                        <div class="form-group"><label>Category Name *</label><input type="text" id="ac-name" class="form-control" required></div>
+                        <div class="form-group"><label>Slug *</label><input type="text" id="ac-slug" class="form-control" required placeholder="e.g., herbs"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Afaan Oromo Name</label><input type="text" id="ac-om" class="form-control"></div>
+                        <div class="form-group"><label>Amharic Name</label><input type="text" id="ac-am" class="form-control"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Icon Emoji</label><input type="text" id="ac-icon" class="form-control" value="🌱"></div>
+                        <div class="form-group"><label>Description</label><input type="text" id="ac-desc" class="form-control"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Add Category</button>
+                </form>
+                <div class="table-wrap" id="admin-cats-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-orders">
+                <div class="dashboard-header"><h1>Monitor All Orders</h1></div>
+                <div class="table-wrap" id="admin-orders-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-deliveries">
+                <div class="dashboard-header"><h1>Manage Delivery Assignments</h1></div>
+                <div class="table-wrap" id="admin-deliveries-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-payments">
+                <div class="dashboard-header">
+                    <h1>Monitor Payments</h1>
+                    <span class="badge badge-test">TEST SANDBOX TRANSACTIONS</span>
+                </div>
+                <div class="table-wrap" id="admin-payments-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-ledger">
+                <div class="dashboard-header">
+                    <h1>Internal Wallet Ledger</h1>
+                    <span class="badge badge-test">TEST MODE ONLY</span>
+                </div>
+                <div class="table-wrap" id="admin-ledger-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-reports">
+                <div class="dashboard-header">
+                    <h1>Sales, Order &amp; Farmer Reports</h1>
+                    <div style="display:flex;gap:0.5rem;">
+                        <button type="button" class="btn btn-sm btn-primary" id="btn-dl-sales-csv">⬇ Sales CSV</button>
+                        <button type="button" class="btn btn-sm btn-outline" id="btn-dl-orders-csv">⬇ Orders CSV</button>
+                        <button type="button" class="btn btn-sm btn-outline" id="btn-dl-farmers-csv">⬇ Farmers CSV</button>
+                    </div>
+                </div>
+                <div id="admin-reports-box" style="display:grid;gap:1.25rem;"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-feedback">
+                <div class="dashboard-header"><h1>Customer Feedback &amp; Ratings</h1></div>
+                <div class="table-wrap" id="admin-reviews-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-settings">
+                <div class="dashboard-header"><h1>Configurable Chiro City Kebeles &amp; System Settings</h1></div>
+                <form id="admin-kebele-form" class="card" style="margin-bottom:1.25rem;max-width:760px;">
+                    <h3 style="margin-bottom:0.75rem;color:var(--secondary);">Add Configurable Chiro City Kebele</h3>
+                    <div class="form-row">
+                        <div class="form-group"><label>Kebele Name *</label><input type="text" id="ak-name" class="form-control" required placeholder="Official Chiro Kebele Name"></div>
+                        <div class="form-group"><label>Delivery Fee (ETB) *</label><input type="number" id="ak-fee" class="form-control" min="0" step="1" value="35" required></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Afaan Oromo Name</label><input type="text" id="ak-om" class="form-control"></div>
+                        <div class="form-group"><label>Amharic Name</label><input type="text" id="ak-am" class="form-control"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Estimated Minutes</label><input type="number" id="ak-min" class="form-control" min="5" value="40"></div>
+                        <div class="form-group"><label>Zone Description</label><input type="text" id="ak-desc" class="form-control"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Add Kebele</button>
+                </form>
+                <div class="table-wrap" id="admin-kebeles-table" style="margin-bottom:1.25rem;"></div>
+                <div class="card" id="admin-sys-settings-box"></div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { requireRole } from '/js/auth.js';
+        import { getSupabase } from '/js/supabase.js';
+        import { escapeHtml, formatDate, formatEtb, showToast, statusBadge } from '/js/utils.js';
+
+        let state = {};
+
+        function switchTab(tabId) {
+            document.querySelectorAll('#admin-nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabId}`));
+        }
+
+        function downloadCsv(filename, rows) {
+            const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+        }
+
+        async function loadAllAdminData() {
+            const supabase = await getSupabase();
+
+            const [
+                statsRes, usersRes, farmersRes, deliveryRes, productsRes,
+                catsRes, ordersRes, assignmentsRes, paymentsRes, ledgerRes,
+                reviewsRes, kebelesRes, settingsRes
+            ] = await Promise.all([
+                supabase.rpc('admin_get_dashboard_stats'),
+                supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+                supabase.from('farmer_profiles').select('*, user:profiles!farmer_profiles_user_id_fkey(full_name, email, phone)').order('created_at', { ascending: false }),
+                supabase.from('delivery_profiles').select('*, user:profiles(full_name, phone)').order('created_at', { ascending: false }),
+                supabase.from('products').select('*, category:categories(name), farmer:farmer_profiles(farm_name)').order('created_at', { ascending: false }),
+                supabase.from('categories').select('*').order('sort_order', { ascending: true }),
+                supabase.from('orders').select('*, kebele:kebeles(name)').order('created_at', { ascending: false }),
+                supabase.from('delivery_assignments').select('*, order:orders(order_number, customer_name, kebele:kebeles(name)), delivery_person:delivery_profiles(id, user:profiles(full_name))').order('created_at', { ascending: false }),
+                supabase.from('payments').select('*, order:orders(order_number)').order('created_at', { ascending: false }),
+                supabase.from('wallet_ledger').select('*, user:profiles(full_name), order:orders(order_number)').order('created_at', { ascending: false }),
+                supabase.from('reviews').select('*, customer:profiles(full_name), product:products(name), farmer:farmer_profiles(farm_name)').order('created_at', { ascending: false }),
+                supabase.from('kebeles').select('*').order('name', { ascending: true }),
+                supabase.from('system_settings').select('*').order('key', { ascending: true })
+            ]);
+
+            if (statsRes.error) {
+                showToast(statsRes.error.message, 'error');
+                return;
+            }
+
+            const stats = statsRes.data || {};
+            state = {
+                stats,
+                users: usersRes.data || [],
+                farmers: farmersRes.data || [],
+                deliveryPeople: deliveryRes.data || [],
+                products: productsRes.data || [],
+                categories: catsRes.data || [],
+                orders: ordersRes.data || [],
+                assignments: assignmentsRes.data || [],
+                payments: paymentsRes.data || [],
+                ledger: ledgerRes.data || [],
+                reviews: reviewsRes.data || [],
+                kebeles: kebelesRes.data || [],
+                settings: settingsRes.data || []
+            };
+
+            // 1. Overview KPIs
+            document.getElementById('admin-kpis').innerHTML = `
+                <div class="kpi-card"><span>Customers</span><strong>${stats.total_customers ?? 0}</strong></div>
+                <div class="kpi-card"><span>Farmers (Verified / Total)</span><strong>${stats.verified_farmers ?? 0} / ${stats.total_farmers ?? 0}</strong></div>
+                <div class="kpi-card"><span>Delivery Personnel</span><strong>${stats.total_delivery_personnel ?? 0}</strong></div>
+                <div class="kpi-card"><span>Products</span><strong>${stats.total_products ?? 0}</strong></div>
+                <div class="kpi-card"><span>Total Orders</span><strong>${stats.total_orders ?? 0}</strong></div>
+                <div class="kpi-card accent"><span>Completed Orders</span><strong>${stats.completed_orders ?? 0}</strong></div>
+                <div class="kpi-card"><span>Pending Orders</span><strong>${stats.pending_orders ?? 0}</strong></div>
+                <div class="kpi-card accent"><span>Total Sales (ETB)</span><strong>${formatEtb(stats.total_sales_etb ?? 0)}</strong></div>
+            `;
+
+            const pendingFarmers = state.farmers.filter(f => f.verification_status === 'pending');
+            document.getElementById('admin-pending-summary').innerHTML = pendingFarmers.length
+                ? pendingFarmers.map(f => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid var(--border);">
+                        <div><strong>${escapeHtml(f.farm_name)}</strong> — ${escapeHtml(f.user?.full_name || '')} (${escapeHtml(f.farm_location)})</div>
+                        <div style="display:flex;gap:0.4rem;">
+                            <button type="button" class="btn btn-sm btn-primary" data-vf="verified" data-fid="${escapeHtml(f.id)}">Approve</button>
+                            <button type="button" class="btn btn-sm btn-danger" data-vf="rejected" data-fid="${escapeHtml(f.id)}">Reject</button>
+                        </div>
+                    </div>
+                `).join('')
+                : '<p style="color:var(--text-muted);">No pending farmer applications.</p>';
+
+            // 2. Manage Users
+            document.getElementById('admin-users-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Sample?</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>${state.users.map(u => `
+                    <tr>
+                        <td><strong>${escapeHtml(u.full_name)}</strong></td>
+                        <td>${escapeHtml(u.email)}</td>
+                        <td>${escapeHtml(u.phone || '—')}</td>
+                        <td><span class="badge badge-info">${escapeHtml(u.role_name)}</span></td>
+                        <td>${u.is_sample_data ? '<span class="badge badge-neutral">Sample</span>' : 'Registered'}</td>
+                        <td>${u.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-danger">Disabled</span>'}</td>
+                        <td>
+                            ${u.role_name !== 'admin' ? `<button type="button" class="btn btn-sm btn-outline" data-toggle-user="${escapeHtml(u.id)}" data-active="${u.is_active}">${u.is_active ? 'Disable' : 'Enable'}</button>` : '—'}
+                        </td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 3. Verify Farmers
+            document.getElementById('admin-farmers-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Farm Name</th><th>Owner</th><th>Location</th><th>ID Doc</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>${state.farmers.map(f => `
+                    <tr>
+                        <td><strong>${escapeHtml(f.farm_name)}</strong></td>
+                        <td>${escapeHtml(f.user?.full_name || '')}<br><small>${escapeHtml(f.user?.email || '')}</small></td>
+                        <td>${escapeHtml(f.farm_location)}</td>
+                        <td>${escapeHtml(f.id_document_number || '—')}</td>
+                        <td>${statusBadge(f.verification_status)}</td>
+                        <td style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-sm btn-primary" data-vf="verified" data-fid="${escapeHtml(f.id)}">Verify</button>
+                            <button type="button" class="btn btn-sm btn-danger" data-vf="rejected" data-fid="${escapeHtml(f.id)}">Reject</button>
+                        </td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 4. Manage Products
+            document.getElementById('admin-products-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Product</th><th>Farmer</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>${state.products.map(p => `
+                    <tr>
+                        <td><strong>${escapeHtml(p.name)}</strong> ${p.is_sample_data ? '<span class="badge badge-neutral">Sample</span>' : ''}</td>
+                        <td>${escapeHtml(p.farmer?.farm_name || '')}</td>
+                        <td>${escapeHtml(p.category?.name || '')}</td>
+                        <td>${formatEtb(p.price_etb)} / ${escapeHtml(p.unit)}</td>
+                        <td>${escapeHtml(p.available_quantity)}</td>
+                        <td>${p.is_available ? '<span class="badge badge-success">Available</span>' : '<span class="badge badge-neutral">Hidden</span>'}</td>
+                        <td><button type="button" class="btn btn-sm btn-outline" data-admin-toggle-prod="${escapeHtml(p.id)}" data-avail="${p.is_available}">${p.is_available ? 'Disable' : 'Enable'}</button></td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 5. Categories
+            document.getElementById('admin-cats-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Icon</th><th>Name</th><th>Afaan Oromo</th><th>Amharic</th><th>Slug</th><th>Status</th></tr></thead>
+                <tbody>${state.categories.map(c => `
+                    <tr>
+                        <td>${escapeHtml(c.icon || '🌱')}</td>
+                        <td><strong>${escapeHtml(c.name)}</strong></td>
+                        <td>${escapeHtml(c.name_om || '—')}</td>
+                        <td>${escapeHtml(c.name_am || '—')}</td>
+                        <td><code>${escapeHtml(c.slug)}</code></td>
+                        <td>${c.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-danger">Inactive</span>'}</td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 6. Manage Orders
+            document.getElementById('admin-orders-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Order #</th><th>Customer</th><th>Kebele</th><th>Total</th><th>Order Status</th><th>Payment</th><th>Created</th></tr></thead>
+                <tbody>${state.orders.map(o => `
+                    <tr>
+                        <td><strong>${escapeHtml(o.order_number)}</strong></td>
+                        <td>${escapeHtml(o.customer_name)}<br><small>${escapeHtml(o.customer_phone)}</small></td>
+                        <td>${escapeHtml(o.kebele?.name || '')}</td>
+                        <td><strong>${formatEtb(o.total_etb)}</strong></td>
+                        <td>${statusBadge(o.order_status)}</td>
+                        <td>${statusBadge(o.payment_status)}</td>
+                        <td>${formatDate(o.created_at)}</td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 7. Delivery Assignments
+            const dpOpts = state.deliveryPeople.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.user?.full_name || 'Courier')} (${escapeHtml(d.vehicle_type)})</option>`).join('');
+            document.getElementById('admin-deliveries-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Order #</th><th>Customer</th><th>Kebele</th><th>Status</th><th>Assigned Courier</th><th>Assign</th></tr></thead>
+                <tbody>${state.assignments.map(a => `
+                    <tr>
+                        <td><strong>${escapeHtml(a.order?.order_number || '')}</strong></td>
+                        <td>${escapeHtml(a.order?.customer_name || '')}</td>
+                        <td>${escapeHtml(a.order?.kebele?.name || '')}</td>
+                        <td>${statusBadge(a.status)}</td>
+                        <td>${escapeHtml(a.delivery_person?.user?.full_name || 'Unassigned')}</td>
+                        <td>
+                            <div style="display:flex;gap:0.35rem;align-items:center;">
+                                <select class="form-control" style="max-width:190px;" id="assign-sel-${escapeHtml(a.id)}">
+                                    <option value="">-- Choose Courier --</option>
+                                    ${dpOpts}
+                                </select>
+                                <button type="button" class="btn btn-sm btn-primary" data-assign-btn="${escapeHtml(a.id)}">Assign</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 8. Payments
+            document.getElementById('admin-payments-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Order #</th><th>Tx Ref</th><th>Method</th><th>Amount</th><th>Status</th><th>Mode</th><th>Date</th></tr></thead>
+                <tbody>${state.payments.map(p => `
+                    <tr>
+                        <td>${escapeHtml(p.order?.order_number || '')}</td>
+                        <td><code>${escapeHtml(p.tx_ref)}</code></td>
+                        <td>${escapeHtml(p.payment_method.replace(/_/g, ' '))}</td>
+                        <td><strong>${formatEtb(p.amount_etb)}</strong></td>
+                        <td>${statusBadge(p.status)}</td>
+                        <td><span class="badge badge-test">${p.is_test_mode ? 'TEST MODE' : 'LIVE'}</span></td>
+                        <td>${formatDate(p.created_at)}</td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 9. Wallet Ledger
+            document.getElementById('admin-ledger-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>User</th><th>Order #</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Description</th><th>Date</th></tr></thead>
+                <tbody>${state.ledger.map(l => `
+                    <tr>
+                        <td>${escapeHtml(l.user?.full_name || '')}</td>
+                        <td>${escapeHtml(l.order?.order_number || '—')}</td>
+                        <td>${statusBadge(l.entry_type)}</td>
+                        <td>${formatEtb(l.amount_etb)}</td>
+                        <td><strong>${formatEtb(l.balance_after_etb)}</strong></td>
+                        <td>${escapeHtml(l.description)}</td>
+                        <td>${formatDate(l.created_at)}</td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            // 10. Reports
+            const paidOrActiveOrders = state.orders.filter(o => !['cancelled', 'rejected'].includes(o.order_status));
+            const byKebele = {};
+            paidOrActiveOrders.forEach(o => {
+                const k = o.kebele?.name || 'Unknown';
+                byKebele[k] = (byKebele[k] || 0) + Number(o.total_etb);
+            });
+            document.getElementById('admin-reports-box').innerHTML = `
+                <div class="card">
+                    <h3 style="margin-bottom:0.75rem;color:var(--secondary);">Sales Summary by Chiro City Kebele</h3>
+                    <div class="table-wrap"><table class="data-table">
+                        <thead><tr><th>Kebele</th><th>Total Sales (ETB)</th></tr></thead>
+                        <tbody>${Object.entries(byKebele).map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td><strong>${formatEtb(v)}</strong></td></tr>`).join('') || '<tr><td colspan="2">No sales data yet.</td></tr>'}</tbody>
+                    </table></div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:0.75rem;color:var(--secondary);">Farmer Verification &amp; Product Count Report</h3>
+                    <div class="table-wrap"><table class="data-table">
+                        <thead><tr><th>Farm Name</th><th>Location</th><th>Status</th><th>Published Products</th></tr></thead>
+                        <tbody>${state.farmers.map(f => `
+                            <tr>
+                                <td>${escapeHtml(f.farm_name)}</td>
+                                <td>${escapeHtml(f.farm_location)}</td>
+                                <td>${statusBadge(f.verification_status)}</td>
+                                <td>${state.products.filter(p => p.farmer_id === f.id).length}</td>
+                            </tr>
+                        `).join('')}</tbody>
+                    </table></div>
+                </div>
+            `;
+
+            // 11. Customer Feedback
+            document.getElementById('admin-reviews-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Customer</th><th>Product</th><th>Farmer</th><th>Rating</th><th>Comment</th><th>Date</th></tr></thead>
+                <tbody>${state.reviews.length ? state.reviews.map(r => `
+                    <tr>
+                        <td>${escapeHtml(r.customer?.full_name || '')}</td>
+                        <td>${escapeHtml(r.product?.name || '')}</td>
+                        <td>${escapeHtml(r.farmer?.farm_name || '')}</td>
+                        <td>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</td>
+                        <td>${escapeHtml(r.comment || '')}</td>
+                        <td>${formatDate(r.created_at)}</td>
+                    </tr>
+                `).join('') : '<tr><td colspan="6">No customer reviews yet.</td></tr>'}</tbody>
+            </table>`;
+
+            // 12. Settings & Kebeles
+            document.getElementById('admin-kebeles-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Kebele Name</th><th>Delivery Fee</th><th>Est. Time</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>${state.kebeles.map(k => `
+                    <tr>
+                        <td><strong>${escapeHtml(k.name)}</strong><br><small style="color:var(--text-muted);">${escapeHtml(k.zone_description || '')}</small></td>
+                        <td>${formatEtb(k.delivery_fee)}</td>
+                        <td>${escapeHtml(k.estimated_minutes)} min</td>
+                        <td>${k.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-danger">Inactive</span>'}</td>
+                        <td><button type="button" class="btn btn-sm btn-outline" data-toggle-kebele="${escapeHtml(k.id)}" data-kactive="${k.is_active}">${k.is_active ? 'Disable' : 'Enable'}</button></td>
+                    </tr>
+                `).join('')}</tbody>
+            </table>`;
+
+            document.getElementById('admin-sys-settings-box').innerHTML = `
+                <h3 style="margin-bottom:0.75rem;color:var(--secondary);">System Settings</h3>
+                ${state.settings.map(s => `
+                    <div style="padding:0.6rem 0;border-bottom:1px solid var(--border);">
+                        <strong>${escapeHtml(s.key)}</strong> — <small style="color:var(--text-muted);">${escapeHtml(s.description || '')}</small>
+                        <pre style="background:var(--bg-body);padding:0.5rem;border-radius:6px;margin-top:0.35rem;overflow-x:auto;font-size:0.8rem;">${escapeHtml(JSON.stringify(s.value, null, 2))}</pre>
+                    </div>
+                `).join('')}
+            `;
+
+            // Wire action buttons
+            document.querySelectorAll('[data-vf]').forEach(b => {
+                b.onclick = async () => {
+                    const status = b.dataset.vf;
+                    const reason = status === 'rejected' ? 'Incomplete verification details' : null;
+                    const { error } = await supabase.rpc('admin_verify_farmer', {
+                        p_farmer_profile_id: b.dataset.fid,
+                        p_status: status,
+                        p_reason: reason
+                    });
+                    if (error) showToast(error.message, 'error');
+                    else { showToast(`Farmer ${status}.`); await loadAllAdminData(); }
+                };
+            });
+
+            document.querySelectorAll('[data-toggle-user]').forEach(b => {
+                b.onclick = async () => {
+                    const nextActive = b.dataset.active !== 'true';
+                    const { error } = await supabase.from('profiles').update({ is_active: nextActive }).eq('id', b.dataset.toggleUser);
+                    if (error) showToast(error.message, 'error');
+                    else { showToast('User account updated.'); await loadAllAdminData(); }
+                };
+            });
+
+            document.querySelectorAll('[data-admin-toggle-prod]').forEach(b => {
+                b.onclick = async () => {
+                    const next = b.dataset.avail !== 'true';
+                    const { error } = await supabase.from('products').update({ is_available: next }).eq('id', b.dataset.adminToggleProd);
+                    if (error) showToast(error.message, 'error');
+                    else { showToast('Product status updated.'); await loadAllAdminData(); }
+                };
+            });
+
+            document.querySelectorAll('[data-assign-btn]').forEach(b => {
+                b.onclick = async () => {
+                    const aid = b.dataset.assignBtn;
+                    const dpId = document.getElementById(`assign-sel-${aid}`)?.value;
+                    if (!dpId) { showToast('Select a delivery courier first.', 'warning'); return; }
+                    const { error } = await supabase.rpc('admin_assign_delivery', {
+                        p_assignment_id: aid,
+                        p_delivery_person_id: dpId
+                    });
+                    if (error) showToast(error.message, 'error');
+                    else { showToast('Delivery assigned!'); await loadAllAdminData(); }
+                };
+            });
+
+            document.querySelectorAll('[data-toggle-kebele]').forEach(b => {
+                b.onclick = async () => {
+                    const next = b.dataset.kactive !== 'true';
+                    const { error } = await supabase.from('kebeles').update({ is_active: next }).eq('id', b.dataset.toggleKebele);
+                    if (error) showToast(error.message, 'error');
+                    else { showToast('Kebele updated.'); await loadAllAdminData(); }
+                };
+            });
+        }
+
+        async function init() {
+            await initShell();
+            const ctx = await requireRole(['admin']);
+            if (!ctx) return;
+
+            document.getElementById('sidebar-admin-name').textContent = ctx.profile.full_name;
+            document.querySelectorAll('#admin-nav button').forEach(b => {
+                b.onclick = () => switchTab(b.dataset.tab);
+            });
+            document.getElementById('btn-admin-refresh').onclick = loadAllAdminData;
+
+            document.getElementById('admin-cat-form').onsubmit = async (e) => {
+                e.preventDefault();
+                const supabase = await getSupabase();
+                const { error } = await supabase.from('categories').insert({
+                    name: document.getElementById('ac-name').value.trim(),
+                    slug: document.getElementById('ac-slug').value.trim().toLowerCase(),
+                    name_om: document.getElementById('ac-om').value.trim() || null,
+                    name_am: document.getElementById('ac-am').value.trim() || null,
+                    icon: document.getElementById('ac-icon').value.trim() || '🌱',
+                    description: document.getElementById('ac-desc').value.trim() || null
+                });
+                if (error) showToast(error.message, 'error');
+                else { e.target.reset(); showToast('Category created.'); await loadAllAdminData(); }
+            };
+
+            document.getElementById('admin-kebele-form').onsubmit = async (e) => {
+                e.preventDefault();
+                const supabase = await getSupabase();
+                const { error } = await supabase.from('kebeles').insert({
+                    name: document.getElementById('ak-name').value.trim(),
+                    delivery_fee: Number(document.getElementById('ak-fee').value),
+                    name_om: document.getElementById('ak-om').value.trim() || null,
+                    name_am: document.getElementById('ak-am').value.trim() || null,
+                    estimated_minutes: Number(document.getElementById('ak-min').value || 40),
+                    zone_description: document.getElementById('ak-desc').value.trim() || null,
+                    is_sample_data: false
+                });
+                if (error) showToast(error.message, 'error');
+                else { e.target.reset(); showToast('Chiro City kebele added.'); await loadAllAdminData(); }
+            };
+
+            document.getElementById('btn-dl-sales-csv').onclick = () => {
+                const rows = [['OrderNumber', 'Subtotal_ETB', 'DeliveryFee_ETB', 'Total_ETB', 'OrderStatus', 'PaymentMethod', 'PaymentStatus', 'Date']];
+                (state.orders || []).forEach(o => rows.push([o.order_number, o.subtotal_etb, o.delivery_fee_etb, o.total_etb, o.order_status, o.payment_method, o.payment_status, o.created_at]));
+                downloadCsv('chiro-admin-sales-report.csv', rows);
+            };
+            document.getElementById('btn-dl-orders-csv').onclick = () => {
+                const rows = [['OrderNumber', 'Customer', 'Phone', 'Kebele', 'Address', 'Status', 'Total_ETB']];
+                (state.orders || []).forEach(o => rows.push([o.order_number, o.customer_name, o.customer_phone, o.kebele?.name || '', o.delivery_address, o.order_status, o.total_etb]));
+                downloadCsv('chiro-admin-orders-report.csv', rows);
+            };
+            document.getElementById('btn-dl-farmers-csv').onclick = () => {
+                const rows = [['FarmName', 'Owner', 'Location', 'VerificationStatus', 'PublishedProducts']];
+                (state.farmers || []).forEach(f => rows.push([f.farm_name, f.user?.full_name || '', f.farm_location, f.verification_status, (state.products || []).filter(p => p.farmer_id === f.id).length]));
+                downloadCsv('chiro-admin-farmers-report.csv', rows);
+            };
+
+            await loadAllAdminData();
+        }
+
+        init();
+    </script>
+</body>
+</html>

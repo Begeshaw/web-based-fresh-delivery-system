@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small data-i18n="brand_subtitle">Oda Bultum University • Chiro City</small></span>
+            </a>
+            <button type="button" class="nav-toggle" aria-label="Menu">☰</button>
+            <ul class="nav-links">
+                <li><a href="/index.html" data-i18n="nav_home">Home</a></li>
+                <li><a href="/pages/products.html" class="active" data-i18n="nav_products">Fresh Produce</a></li>
+                <li><a href="/pages/cart.html" data-i18n="nav_cart">Cart</a></li>
+            </ul>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <a href="/pages/cart.html" class="cart-pill">🛒 <span class="cart-badge" id="cart-count-badge">0</span></a>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="section">
+        <div class="container">
+            <a href="/pages/products.html" class="btn btn-outline btn-sm" style="margin-bottom:1.25rem;">← Back to Fresh Produce</a>
+            <div id="product-detail-container">
+                <div class="loading-box"><div class="spinner"></div></div>
+            </div>
+            <div id="product-reviews-container" style="margin-top:2rem;"></div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { fetchProductById, fetchProductReviews } from '/js/products.js';
+        import { addToCart } from '/js/cart.js';
+        import { localizedField } from '/js/translations.js';
+        import { escapeHtml, formatDate, formatEtb, getQueryParam } from '/js/utils.js';
+
+        async function loadDetails() {
+            await initShell();
+            const container = document.getElementById('product-detail-container');
+            const revContainer = document.getElementById('product-reviews-container');
+            const id = getQueryParam('id');
+
+            if (!id) {
+                container.innerHTML = '<div class="alert alert-warning">No product selected.</div>';
+                return;
+            }
+
+            try {
+                const [product, reviews] = await Promise.all([
+                    fetchProductById(id),
+                    fetchProductReviews(id)
+                ]);
+
+                const title = localizedField(product, 'name');
+                const catName = product.category ? localizedField(product.category, 'name') : '';
+                const img = product.image_url || '/assets/images/products/default-produce.svg';
+
+                container.innerHTML = `
+                    <div class="split-layout">
+                        <div class="card" style="padding:0;overflow:hidden;">
+                            <img src="${escapeHtml(img)}" alt="${escapeHtml(title)}" style="width:100%;max-height:420px;object-fit:cover;" onerror="this.src='/assets/images/products/default-produce.svg'">
+                        </div>
+                        <div class="card">
+                            <span class="badge badge-success">${escapeHtml(product.category?.icon || '🌱')} ${escapeHtml(catName)}</span>
+                            <h1 style="margin:0.65rem 0 0.35rem;color:var(--secondary);">${escapeHtml(title)}</h1>
+                            <p style="color:var(--text-muted);font-size:0.92rem;margin-bottom:1rem;">
+                                Supplied by <strong>${escapeHtml(product.farmer?.farm_name || 'Verified Farmer')}</strong>
+                                (${escapeHtml(product.farmer?.farm_location || 'Chiro Area')})
+                            </p>
+                            <div style="font-size:1.75rem;font-weight:800;color:var(--primary);margin-bottom:1rem;">
+                                ${formatEtb(product.price_etb)} <span style="font-size:0.95rem;color:var(--text-muted);font-weight:600;">/ ${escapeHtml(product.unit)}</span>
+                            </div>
+                            <p style="margin-bottom:1rem;">${escapeHtml(product.description)}</p>
+                            <div class="alert alert-info" style="font-size:0.88rem;">
+                                <div><strong>Available Stock:</strong> ${escapeHtml(product.available_quantity)} ${escapeHtml(product.unit)}</div>
+                                <div><strong>Harvest Information:</strong> ${escapeHtml(product.harvest_info || 'Freshly harvested in Chiro area')}</div>
+                            </div>
+                            <div style="display:flex;gap:0.75rem;align-items:center;margin-top:1.25rem;">
+                                <input type="number" id="detail-qty" class="form-control" value="1" min="0.5" step="0.5" max="${escapeHtml(product.available_quantity)}" style="max-width:110px;">
+                                <button type="button" class="btn btn-primary" id="btn-detail-add">🛒 Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                document.getElementById('btn-detail-add').addEventListener('click', () => {
+                    const qty = Number(document.getElementById('detail-qty').value || 1);
+                    addToCart(product, qty);
+                });
+
+                revContainer.innerHTML = `
+                    <div class="card">
+                        <h2 style="margin-bottom:1rem;color:var(--secondary);">Customer Reviews (${reviews.length})</h2>
+                        ${reviews.length ? reviews.map(r => `
+                            <div style="padding:0.75rem 0;border-bottom:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;">
+                                    <strong>${escapeHtml(r.customer?.full_name || 'Customer')}</strong>
+                                    <span>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+                                </div>
+                                <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0.25rem;">${escapeHtml(r.comment || '')}</p>
+                                <small style="color:var(--text-light);">${formatDate(r.created_at)}</small>
+                            </div>
+                        `).join('') : '<p style="color:var(--text-muted);">No customer reviews yet for this product.</p>'}
+                    </div>
+                `;
+            } catch (err) {
+                container.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        loadDetails();
+    </script>
+</body>
+</html>

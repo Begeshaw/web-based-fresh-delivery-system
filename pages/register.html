@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small data-i18n="brand_subtitle">Oda Bultum University • Chiro City</small></span>
+            </a>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <a href="/pages/login.html" class="btn btn-outline btn-sm" data-i18n="nav_login">Sign In</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="auth-wrapper">
+        <div class="auth-card" style="max-width:560px;">
+            <h1 data-i18n="register_title">Create an Account</h1>
+            <p class="sub" data-i18n="register_sub">Join Chiro City's fresh agricultural marketplace.</p>
+
+            <div id="reg-alert"></div>
+
+            <form id="register-form">
+                <div class="form-group">
+                    <label for="reg-role" data-i18n="lbl_role">Account Role</label>
+                    <select id="reg-role" class="form-control" required>
+                        <option value="customer">Customer (Buy Fresh Produce)</option>
+                        <option value="farmer">Farmer (Supply Fresh Produce — Requires Admin Verification)</option>
+                        <option value="delivery">Delivery Personnel (Deliver Chiro City Orders)</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reg-name" data-i18n="lbl_full_name">Full Name</label>
+                        <input type="text" id="reg-name" class="form-control" required minlength="2">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-phone" data-i18n="lbl_phone">Phone Number</label>
+                        <input type="tel" id="reg-phone" class="form-control" placeholder="+2519..." required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reg-email" data-i18n="lbl_email">Email Address</label>
+                        <input type="email" id="reg-email" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password" data-i18n="lbl_password">Password</label>
+                        <input type="password" id="reg-password" class="form-control" required minlength="6">
+                    </div>
+                </div>
+
+                <div id="farmer-fields" class="hidden" style="background:var(--bg-body);padding:1rem;border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:1rem;">
+                    <h4 style="color:var(--secondary);margin-bottom:0.75rem;">Farmer Verification Information</h4>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="reg-farm-name">Farm / Cooperative Name *</label>
+                            <input type="text" id="reg-farm-name" class="form-control" placeholder="e.g., Chiro Valley Farm">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-farm-location">Farm Location *</label>
+                            <input type="text" id="reg-farm-location" class="form-control" placeholder="e.g., Chiro Outskirts">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-farm-doc">Farmer / Kebele ID Number</label>
+                        <input type="text" id="reg-farm-doc" class="form-control" placeholder="Identification or license reference">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="reg-farm-desc">Crops &amp; Farming Description</label>
+                        <textarea id="reg-farm-desc" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+
+                <div id="delivery-fields" class="hidden" style="background:var(--bg-body);padding:1rem;border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:1rem;">
+                    <h4 style="color:var(--secondary);margin-bottom:0.75rem;">Delivery Personnel Information</h4>
+                    <div class="form-row">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="reg-vehicle">Vehicle Type</label>
+                            <select id="reg-vehicle" class="form-control">
+                                <option value="motorcycle">Motorcycle</option>
+                                <option value="bajaj">Bajaj (Three-wheeler)</option>
+                                <option value="bicycle">Bicycle</option>
+                                <option value="van">Light Van</option>
+                                <option value="on_foot">On Foot</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="reg-plate">Plate Number (if applicable)</label>
+                            <input type="text" id="reg-plate" class="form-control" placeholder="Optional">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="btn-register" data-i18n="nav_register">Register</button>
+            </form>
+
+            <p style="text-align:center;margin-top:1.25rem;font-size:0.9rem;color:var(--text-muted);">
+                Already registered? <a href="/pages/login.html"><strong>Sign In</strong></a>
+            </p>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { getDashboardUrl, registerUser } from '/js/auth.js';
+        import { getSavedLanguage } from '/js/translations.js';
+        import { escapeHtml, getQueryParam, isValidEthiopianPhone } from '/js/utils.js';
+
+        (async () => {
+            await initShell();
+
+            const roleSel = document.getElementById('reg-role');
+            const farmerBox = document.getElementById('farmer-fields');
+            const deliveryBox = document.getElementById('delivery-fields');
+            const alertBox = document.getElementById('reg-alert');
+
+            const initialRole = getQueryParam('role');
+            if (['customer', 'farmer', 'delivery'].includes(initialRole)) {
+                roleSel.value = initialRole;
+            }
+
+            function syncRoleFields() {
+                farmerBox.classList.toggle('hidden', roleSel.value !== 'farmer');
+                deliveryBox.classList.toggle('hidden', roleSel.value !== 'delivery');
+            }
+            roleSel.addEventListener('change', syncRoleFields);
+            syncRoleFields();
+
+            document.getElementById('register-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                alertBox.innerHTML = '';
+
+                const phone = document.getElementById('reg-phone').value.trim();
+                if (!isValidEthiopianPhone(phone)) {
+                    alertBox.innerHTML = '<div class="alert alert-danger">Please enter a valid Ethiopian phone number (+2519... or 09...).</div>';
+                    return;
+                }
+
+                const btn = document.getElementById('btn-register');
+                btn.disabled = true;
+                btn.textContent = 'Creating account...';
+
+                try {
+                    const role = roleSel.value;
+                    const res = await registerUser({
+                        email: document.getElementById('reg-email').value,
+                        password: document.getElementById('reg-password').value,
+                        fullName: document.getElementById('reg-name').value,
+                        phone,
+                        role,
+                        preferredLanguage: getSavedLanguage(),
+                        farmName: document.getElementById('reg-farm-name').value,
+                        farmLocation: document.getElementById('reg-farm-location').value,
+                        idDocumentNumber: document.getElementById('reg-farm-doc').value,
+                        farmDescription: document.getElementById('reg-farm-desc').value,
+                        vehicleType: document.getElementById('reg-vehicle').value,
+                        plateNumber: document.getElementById('reg-plate').value
+                    });
+
+                    if (res.session) {
+                        window.location.replace(getDashboardUrl(role));
+                    } else {
+                        alertBox.innerHTML = `
+                            <div class="alert alert-success">
+                                Registration successful! Please check your email to confirm your account (if email confirmation is enabled in Supabase), then <a href="/pages/login.html"><strong>sign in</strong></a>.
+                            </div>
+                        `;
+                    }
+                } catch (err) {
+                    alertBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message || 'Registration failed.')}</div>`;
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Register';
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

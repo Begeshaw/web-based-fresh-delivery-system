@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delivery Dashboard • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small>Delivery Portal</small></span>
+            </a>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-shell">
+        <aside class="dashboard-sidebar">
+            <div class="sidebar-profile">
+                <strong id="sidebar-deliv-name">Loading...</strong>
+                <small id="sidebar-deliv-vehicle">Delivery Personnel</small>
+            </div>
+            <ul class="sidebar-nav" id="deliv-nav">
+                <li><button type="button" class="active" data-tab="overview">📊 Overview</button></li>
+                <li><button type="button" data-tab="available">📥 Available Deliveries</button></li>
+                <li><button type="button" data-tab="assigned">🚚 Assigned Deliveries</button></li>
+                <li><button type="button" data-tab="history">📜 Delivery History</button></li>
+                <li><button type="button" data-tab="earnings">💳 Earnings</button></li>
+                <li><button type="button" data-tab="profile">👤 My Profile</button></li>
+            </ul>
+        </aside>
+
+        <main class="dashboard-main">
+            <section class="tab-panel active" id="tab-overview">
+                <div class="dashboard-header">
+                    <h1>Delivery Overview</h1>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-deliv">🔄 Refresh</button>
+                </div>
+                <div class="kpi-grid" id="deliv-kpis"></div>
+                <div class="card">
+                    <h3 style="margin-bottom:0.85rem;color:var(--secondary);">Active Assigned Deliveries</h3>
+                    <div id="deliv-overview-active"></div>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="tab-available">
+                <div class="dashboard-header"><h1>Available Delivery Requests</h1></div>
+                <div id="deliv-available-list" style="display:grid;gap:1rem;"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-assigned">
+                <div class="dashboard-header"><h1>Assigned Deliveries</h1></div>
+                <div id="deliv-assigned-list" style="display:grid;gap:1rem;"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-history">
+                <div class="dashboard-header"><h1>Completed &amp; Past Deliveries</h1></div>
+                <div class="table-wrap" id="deliv-history-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-earnings">
+                <div class="dashboard-header">
+                    <h1>Delivery Earnings &amp; Settlement Records</h1>
+                    <span class="badge badge-test">TEST MODE ONLY</span>
+                </div>
+                <div id="deliv-earnings-box"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-profile">
+                <div class="dashboard-header"><h1>Delivery Personnel Profile</h1></div>
+                <form id="deliv-profile-form" class="card" style="max-width:600px;">
+                    <div class="form-row">
+                        <div class="form-group"><label>Full Name</label><input type="text" id="dp-name" class="form-control" required></div>
+                        <div class="form-group"><label>Phone Number</label><input type="tel" id="dp-phone" class="form-control" required></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Vehicle Type</label>
+                            <select id="dp-vehicle" class="form-control">
+                                <option value="motorcycle">Motorcycle</option>
+                                <option value="bajaj">Bajaj</option>
+                                <option value="bicycle">Bicycle</option>
+                                <option value="van">Light Van</option>
+                                <option value="on_foot">On Foot</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Plate Number</label><input type="text" id="dp-plate" class="form-control"></div>
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="dp-avail"> Available for new delivery assignments</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Profile</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { requireRole, updateMyProfile } from '/js/auth.js';
+        import { fetchAvailableDeliveries, fetchMyDeliveries, updateDeliveryStatus } from '/js/delivery.js';
+        import { fetchMySettlements, fetchMyWalletLedger } from '/js/payments.js';
+        import { getSupabase } from '/js/supabase.js';
+        import { confirmDialog, escapeHtml, formatDate, formatEtb, showToast, statusBadge } from '/js/utils.js';
+
+        let ctx = null;
+
+        function setupTabs() {
+            document.querySelectorAll('#deliv-nav button').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('#deliv-nav button').forEach(b => b.classList.remove('active'));
+                    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                    btn.classList.add('active');
+                    document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
+                };
+            });
+        }
+
+        function renderAssignmentCard(a, isAvailablePool = false) {
+            const o = a.order || {};
+            const itemsSummary = (o.order_items || []).map(i => `${i.product_name} (${i.quantity} ${i.unit})`).join(', ');
+            const pickupFarms = [...new Set((o.order_items || []).map(i => `${i.farmer?.farm_name || 'Farm'} (${i.farmer?.farm_location || 'Chiro'})`))].join('; ');
+
+            let buttons = '';
+            if (isAvailablePool) {
+                buttons = `<button type="button" class="btn btn-sm btn-primary" data-daction="Accepted" data-aid="${escapeHtml(a.id)}">Accept Delivery</button>`;
+            } else {
+                if (a.status === 'Assigned') {
+                    buttons += `<button type="button" class="btn btn-sm btn-primary" data-daction="Accepted" data-aid="${escapeHtml(a.id)}">Accept Assignment</button>`;
+                }
+                if (['Assigned', 'Accepted'].includes(a.status)) {
+                    buttons += `<button type="button" class="btn btn-sm btn-accent" data-daction="Picked Up" data-aid="${escapeHtml(a.id)}">Confirm Pickup</button>`;
+                }
+                if (a.status === 'Picked Up') {
+                    buttons += `<button type="button" class="btn btn-sm btn-primary" data-daction="Out for Delivery" data-aid="${escapeHtml(a.id)}">Start Delivery (Out for Delivery)</button>`;
+                }
+                if (['Picked Up', 'Out for Delivery'].includes(a.status)) {
+                    buttons += `<button type="button" class="btn btn-sm btn-primary" data-daction="Delivered" data-aid="${escapeHtml(a.id)}">✅ Confirm Delivered</button>`;
+                    buttons += `<button type="button" class="btn btn-sm btn-danger" data-daction="Failed Delivery" data-aid="${escapeHtml(a.id)}">Mark Failed</button>`;
+                }
+            }
+
+            return `
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+                        <div>
+                            <strong style="font-size:1.05rem;">${escapeHtml(o.order_number || '')}</strong>
+                            <span style="margin-left:0.5rem;">${statusBadge(a.status)}</span>
+                        </div>
+                        <strong>Delivery Fee: ${formatEtb(a.delivery_fee_etb)}</strong>
+                    </div>
+                    <div style="font-size:0.9rem;display:grid;gap:0.3rem;color:var(--text-muted);">
+                        <div><strong>Customer:</strong> ${escapeHtml(o.customer_name || '')} • ${escapeHtml(o.customer_phone || '')}</div>
+                        <div><strong>Destination:</strong> ${escapeHtml(o.kebele?.name || '')} — ${escapeHtml(o.delivery_address || '')}</div>
+                        ${o.delivery_instructions ? `<div><strong>Instructions:</strong> ${escapeHtml(o.delivery_instructions)}</div>` : ''}
+                        <div><strong>Pickup Farm(s):</strong> ${escapeHtml(pickupFarms || 'Chiro Area')}</div>
+                        <div><strong>Items:</strong> ${escapeHtml(itemsSummary)}</div>
+                        <div><strong>Payment:</strong> ${escapeHtml((o.payment_method || '').replace(/_/g, ' '))} (Order Total: ${formatEtb(o.total_etb)})</div>
+                    </div>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.85rem;">
+                        ${buttons}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function loadData() {
+            const dp = ctx.deliveryProfile;
+            if (!dp) return;
+
+            document.getElementById('sidebar-deliv-name').textContent = ctx.profile.full_name;
+            document.getElementById('sidebar-deliv-vehicle').textContent = `${dp.vehicle_type} ${dp.plate_number ? '• ' + dp.plate_number : ''}`;
+
+            const [available, mine, settlements, ledger] = await Promise.all([
+                fetchAvailableDeliveries(),
+                fetchMyDeliveries(dp.id),
+                fetchMySettlements(),
+                fetchMyWalletLedger()
+            ]);
+
+            const active = mine.filter(d => !['Delivered', 'Failed Delivery'].includes(d.status));
+            const history = mine.filter(d => ['Delivered', 'Failed Delivery'].includes(d.status));
+            const totalEarned = settlements.filter(s => s.status === 'settled_test').reduce((s, r) => s + Number(r.net_amount_etb), 0);
+
+            document.getElementById('deliv-kpis').innerHTML = `
+                <div class="kpi-card"><span>Available Requests</span><strong>${available.length}</strong></div>
+                <div class="kpi-card accent"><span>Active Assigned</span><strong>${active.length}</strong></div>
+                <div class="kpi-card"><span>Completed Deliveries</span><strong>${history.filter(h => h.status === 'Delivered').length}</strong></div>
+                <div class="kpi-card"><span>Test-Mode Earnings</span><strong>${formatEtb(totalEarned)}</strong></div>
+            `;
+
+            document.getElementById('deliv-overview-active').innerHTML = active.length
+                ? active.map(a => renderAssignmentCard(a, false)).join('')
+                : '<div class="empty-state"><p>No active deliveries right now.</p></div>';
+
+            document.getElementById('deliv-available-list').innerHTML = available.length
+                ? available.map(a => renderAssignmentCard(a, true)).join('')
+                : '<div class="empty-state"><p>No unassigned delivery requests available right now.</p></div>';
+
+            document.getElementById('deliv-assigned-list').innerHTML = active.length
+                ? active.map(a => renderAssignmentCard(a, false)).join('')
+                : '<div class="empty-state"><p>No assigned active deliveries.</p></div>';
+
+            document.getElementById('deliv-history-table').innerHTML = history.length ? `<table class="data-table">
+                <thead><tr><th>Order #</th><th>Customer</th><th>Kebele</th><th>Fee</th><th>Status</th><th>Delivered At</th></tr></thead>
+                <tbody>
+                    ${history.map(h => `
+                        <tr>
+                            <td><strong>${escapeHtml(h.order?.order_number || '')}</strong></td>
+                            <td>${escapeHtml(h.order?.customer_name || '')}</td>
+                            <td>${escapeHtml(h.order?.kebele?.name || '')}</td>
+                            <td>${formatEtb(h.delivery_fee_etb)}</td>
+                            <td>${statusBadge(h.status)}</td>
+                            <td>${formatDate(h.delivered_at || h.updated_at)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>` : '<div class="empty-state"><p>No completed deliveries yet.</p></div>';
+
+            document.getElementById('deliv-earnings-box').innerHTML = `
+                <div class="table-wrap" style="margin-bottom:1.25rem;"><table class="data-table">
+                    <thead><tr><th>Order #</th><th>Net Earning (ETB)</th><th>Status</th><th>Date</th></tr></thead>
+                    <tbody>
+                        ${settlements.length ? settlements.map(s => `
+                            <tr>
+                                <td>${escapeHtml(s.order?.order_number || '')}</td>
+                                <td><strong>${formatEtb(s.net_amount_etb)}</strong></td>
+                                <td>${statusBadge(s.status)}</td>
+                                <td>${formatDate(s.settled_at || s.created_at)}</td>
+                            </tr>
+                        `).join('') : '<tr><td colspan="4">No delivery settlement records yet.</td></tr>'}
+                    </tbody>
+                </table></div>
+                <div class="card">
+                    <h3 style="margin-bottom:0.65rem;color:var(--secondary);">Test-Mode Wallet Ledger</h3>
+                    ${ledger.length ? `<div class="table-wrap"><table class="data-table">
+                        <thead><tr><th>Type</th><th>Amount</th><th>Balance After</th><th>Description</th><th>Date</th></tr></thead>
+                        <tbody>${ledger.map(l => `<tr><td>${statusBadge(l.entry_type)}</td><td>${formatEtb(l.amount_etb)}</td><td><strong>${formatEtb(l.balance_after_etb)}</strong></td><td>${escapeHtml(l.description)}</td><td>${formatDate(l.created_at)}</td></tr>`).join('')}</tbody>
+                    </table></div>` : '<p style="color:var(--text-muted);">No wallet ledger entries yet.</p>'}
+                </div>
+            `;
+
+            document.querySelectorAll('[data-daction]').forEach(btn => {
+                btn.onclick = async () => {
+                    const status = btn.dataset.daction;
+                    let notes = '';
+                    if (status === 'Failed Delivery') {
+                        const ok = await confirmDialog({
+                            title: 'Mark Failed Delivery',
+                            message: 'Are you sure you want to mark this delivery as Failed Delivery?',
+                            confirmText: 'Mark Failed',
+                            danger: true
+                        });
+                        if (!ok) return;
+                        notes = 'Delivery attempt unsuccessful';
+                    }
+                    try {
+                        await updateDeliveryStatus(btn.dataset.aid, status, notes);
+                        showToast(`Delivery status updated to "${status}".`);
+                        await loadData();
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                };
+            });
+        }
+
+        async function init() {
+            await initShell();
+            ctx = await requireRole(['delivery', 'admin']);
+            if (!ctx) return;
+
+            setupTabs();
+            document.getElementById('btn-refresh-deliv').onclick = loadData;
+
+            document.getElementById('dp-name').value = ctx.profile.full_name || '';
+            document.getElementById('dp-phone').value = ctx.profile.phone || '';
+            document.getElementById('dp-vehicle').value = ctx.deliveryProfile?.vehicle_type || 'motorcycle';
+            document.getElementById('dp-plate').value = ctx.deliveryProfile?.plate_number || '';
+            document.getElementById('dp-avail').checked = Boolean(ctx.deliveryProfile?.is_available);
+
+            document.getElementById('deliv-profile-form').onsubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    const supabase = await getSupabase();
+                    await updateMyProfile({
+                        full_name: document.getElementById('dp-name').value.trim(),
+                        phone: document.getElementById('dp-phone').value.trim(),
+                        preferred_language: ctx.profile.preferred_language
+                    });
+                    const { error } = await supabase.from('delivery_profiles').update({
+                        vehicle_type: document.getElementById('dp-vehicle').value,
+                        plate_number: document.getElementById('dp-plate').value.trim() || null,
+                        is_available: document.getElementById('dp-avail').checked
+                    }).eq('id', ctx.deliveryProfile.id);
+                    if (error) throw error;
+                    showToast('Delivery profile updated.');
+                    await loadData();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            };
+
+            await loadData();
+        }
+
+        init();
+    </script>
+</body>
+</html>

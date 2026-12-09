@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#f6e7f2"/>
+  <circle cx="255" cy="38" r="36" fill="#9e2b6b" opacity="0.12"/>
+  <circle cx="40" cy="170" r="42" fill="#9e2b6b" opacity="0.1"/>
+  <path d="M150 56 C175 82 195 102 195 122 C195 148 175 162 150 162 C125 162 105 148 105 122 C105 102 125 82 150 56 Z" fill="#b03579" stroke="#731b4c" stroke-width="4"/><path d="M150 56 L146 42 M150 56 L154 42" stroke="#6c8b3f" stroke-width="4" stroke-linecap="round"/>
+  <text x="150" y="182" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#124824">Red Onion • Shunkurtii • ቀይ ሽንኩርት</text>
+</svg>

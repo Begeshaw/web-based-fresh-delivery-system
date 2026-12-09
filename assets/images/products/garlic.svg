@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#f4f2ee"/>
+  <circle cx="255" cy="38" r="36" fill="#b7a99a" opacity="0.12"/>
+  <circle cx="40" cy="170" r="42" fill="#b7a99a" opacity="0.1"/>
+  <path d="M150 56 C168 85 190 105 190 128 C190 148 172 158 150 158 C128 158 110 148 110 128 C110 105 132 85 150 56 Z" fill="#fcfaf5" stroke="#bfb4a6" stroke-width="4"/><path d="M150 56 Q140 112 136 156 M150 56 Q160 112 164 156" stroke="#d6ccc0" stroke-width="2.5" fill="none"/>
+  <text x="150" y="182" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#124824">Garlic • Qullubbii Adii • ነጭ ሽንኩርት</text>
+</svg>

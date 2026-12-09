@@ -1,0 +1,28 @@
+{
+  "name": "chiro-fresh-delivery-system",
+  "version": "1.0.0",
+  "description": "Web-Based Fresh Delivery System for Chiro City - Oda Bultum University Final-Year Computer Science Project",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "setup:storage": "node scripts/setup-supabase.js",
+    "seed:demo": "node scripts/seed-demo-users.js",
+    "test": "node tests/run-all-tests.js",
+    "test:load": "node tests/load-test.js"
+  },
+  "keywords": [
+    "fresh-delivery",
+    "chiro-city",
+    "oda-bultum-university",
+    "supabase",
+    "pwa",
+    "agriculture",
+    "chapa"
+  ],
+  "author": "Department of Computer Science, Oda Bultum University",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

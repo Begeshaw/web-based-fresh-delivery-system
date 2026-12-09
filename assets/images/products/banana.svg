@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#fff8d9"/>
+  <circle cx="255" cy="38" r="36" fill="#e5b219" opacity="0.12"/>
+  <circle cx="40" cy="170" r="42" fill="#e5b219" opacity="0.1"/>
+  <path d="M100 135 C125 155 180 140 198 76 C188 106 150 130 100 135 Z" fill="#ffd233" stroke="#c99a08" stroke-width="4"/><path d="M112 115 C135 135 178 122 195 66" fill="none" stroke="#e5b219" stroke-width="14" stroke-linecap="round"/>
+  <text x="150" y="182" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#124824">Banana • Muuzii • ሙዝ</text>
+</svg>

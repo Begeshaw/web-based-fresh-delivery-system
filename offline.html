@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline • Chiro Fresh Delivery</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="manifest" href="/manifest.json">
+</head>
+<body>
+    <main class="auth-wrapper">
+        <div class="auth-card" style="text-align:center;">
+            <div style="font-size:3rem;margin-bottom:0.5rem;">📡</div>
+            <h1>You Are Offline</h1>
+            <p class="sub">
+                Internet connectivity is unavailable right now. You can still view previously cached produce pages
+                and queue Cash on Delivery orders in IndexedDB—they will remain pending until validated by the server upon reconnection.
+            </p>
+            <div style="display:grid;gap:0.75rem;">
+                <a href="/pages/products.html" class="btn btn-primary">Browse Cached Produce</a>
+                <a href="/pages/cart.html" class="btn btn-outline">Open Offline Cart</a>
+                <button type="button" class="btn btn-outline" onclick="window.location.reload()">Retry Connection</button>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

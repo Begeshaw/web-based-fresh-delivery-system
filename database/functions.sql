@@ -1,0 +1,911 @@
+-- ============================================================================
+-- Web-Based Fresh Delivery System for Chiro City
+-- Database Functions, Triggers & Atomic Business Operations
+-- ============================================================================
+
+-- 1. ROLE & IDENTITY HELPERS (Used by RLS Policies & RPCs)
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT role_name FROM public.profiles WHERE id = auth.uid() LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role_name = 'admin' AND is_active = TRUE
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_farmer_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT id FROM public.farmer_profiles WHERE user_id = auth.uid() LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_delivery_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT id FROM public.delivery_profiles WHERE user_id = auth.uid() LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_order_customer(p_order_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (SELECT 1 FROM public.orders WHERE id = p_order_id AND customer_id = auth.uid());
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_farmer_on_order(p_order_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.order_items
+        WHERE order_id = p_order_id AND farmer_id = public.current_farmer_id()
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_delivery_on_order(p_order_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.delivery_assignments
+        WHERE order_id = p_order_id AND delivery_person_id = public.current_delivery_id()
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_open_delivery_order(p_order_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT public.current_delivery_id() IS NOT NULL AND EXISTS (
+        SELECT 1
+        FROM public.orders o
+        JOIN public.delivery_assignments da ON da.order_id = o.id
+        WHERE o.id = p_order_id
+          AND da.status = 'Waiting for Assignment'
+          AND o.order_status IN ('accepted', 'preparing', 'ready_for_pickup')
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_customer_of_delivery_profile(p_delivery_profile_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.delivery_assignments da
+        JOIN public.orders o ON o.id = da.order_id
+        WHERE da.delivery_person_id = p_delivery_profile_id
+          AND o.customer_id = auth.uid()
+    );
+$$;
+
+-- 2. AUTH SIGNUP TRIGGER: Creates profile & role-specific sub-profile safely
+-- Security: Public signup metadata can NEVER grant 'admin' role.
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_requested_role TEXT;
+    v_safe_role TEXT;
+    v_role_id UUID;
+    v_full_name TEXT;
+    v_phone TEXT;
+    v_lang TEXT;
+    v_farm_name TEXT;
+    v_farm_location TEXT;
+    v_vehicle_type TEXT;
+BEGIN
+    v_requested_role := COALESCE(NEW.raw_user_meta_data ->> 'role', 'customer');
+    IF v_requested_role IN ('customer', 'farmer', 'delivery') THEN
+        v_safe_role := v_requested_role;
+    ELSE
+        v_safe_role := 'customer';
+    END IF;
+
+    SELECT id INTO v_role_id FROM public.roles WHERE name = v_safe_role LIMIT 1;
+    v_full_name := COALESCE(NULLIF(trim(NEW.raw_user_meta_data ->> 'full_name'), ''), split_part(NEW.email, '@', 1));
+    v_phone := NULLIF(trim(NEW.raw_user_meta_data ->> 'phone'), '');
+    v_lang := COALESCE(NULLIF(NEW.raw_user_meta_data ->> 'preferred_language', ''), 'en');
+    IF v_lang NOT IN ('en', 'om', 'am') THEN
+        v_lang := 'en';
+    END IF;
+
+    INSERT INTO public.profiles (id, role_id, role_name, full_name, phone, email, preferred_language)
+    VALUES (NEW.id, v_role_id, v_safe_role, v_full_name, v_phone, NEW.email, v_lang)
+    ON CONFLICT (id) DO NOTHING;
+
+    IF v_safe_role = 'customer' THEN
+        INSERT INTO public.carts (customer_id) VALUES (NEW.id) ON CONFLICT (customer_id) DO NOTHING;
+    ELSIF v_safe_role = 'farmer' THEN
+        v_farm_name := COALESCE(NULLIF(trim(NEW.raw_user_meta_data ->> 'farm_name'), ''), v_full_name || ' Farm');
+        v_farm_location := COALESCE(NULLIF(trim(NEW.raw_user_meta_data ->> 'farm_location'), ''), 'Chiro Area');
+        INSERT INTO public.farmer_profiles (user_id, farm_name, farm_location, id_document_number, description, verification_status)
+        VALUES (
+            NEW.id,
+            v_farm_name,
+            v_farm_location,
+            NULLIF(trim(NEW.raw_user_meta_data ->> 'id_document_number'), ''),
+            NULLIF(trim(NEW.raw_user_meta_data ->> 'farm_description'), ''),
+            'pending'
+        )
+        ON CONFLICT (user_id) DO NOTHING;
+    ELSIF v_safe_role = 'delivery' THEN
+        v_vehicle_type := COALESCE(NULLIF(NEW.raw_user_meta_data ->> 'vehicle_type', ''), 'motorcycle');
+        IF v_vehicle_type NOT IN ('on_foot', 'bicycle', 'motorcycle', 'bajaj', 'van') THEN
+            v_vehicle_type := 'motorcycle';
+        END IF;
+        INSERT INTO public.delivery_profiles (user_id, vehicle_type, plate_number, national_id_number, verification_status)
+        VALUES (
+            NEW.id,
+            v_vehicle_type,
+            NULLIF(trim(NEW.raw_user_meta_data ->> 'plate_number'), ''),
+            NULLIF(trim(NEW.raw_user_meta_data ->> 'national_id_number'), ''),
+            'verified'
+        )
+        ON CONFLICT (user_id) DO NOTHING;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- 3. SECURE ATOMIC ORDER PLACEMENT
+-- Validates stock, farmer verification, server-side prices, kebele fee, prevents overselling & duplicate offline syncs.
+CREATE OR REPLACE FUNCTION public.place_order_secure(
+    p_items JSONB,
+    p_kebele_id UUID,
+    p_customer_name TEXT,
+    p_customer_phone TEXT,
+    p_delivery_address TEXT,
+    p_delivery_instructions TEXT DEFAULT NULL,
+    p_payment_method TEXT DEFAULT 'cash_on_delivery',
+    p_client_offline_id TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_user_id UUID := auth.uid();
+    v_existing_order RECORD;
+    v_kebele RECORD;
+    v_item JSONB;
+    v_product RECORD;
+    v_qty NUMERIC(10, 2);
+    v_subtotal NUMERIC(12, 2) := 0;
+    v_total NUMERIC(12, 2);
+    v_order_id UUID;
+    v_order_number TEXT;
+    v_tx_ref TEXT;
+    v_payment_status TEXT;
+    v_farmer_ids UUID[] := '{}';
+    v_fid UUID;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication required to place an order.';
+    END IF;
+
+    IF p_payment_method NOT IN ('cash_on_delivery', 'chapa_sandbox', 'telebirr_sandbox', 'cbe_birr_sandbox', 'wallet_test') THEN
+        RAISE EXCEPTION 'Invalid payment method.';
+    END IF;
+
+    IF p_items IS NULL OR jsonb_array_length(p_items) = 0 THEN
+        RAISE EXCEPTION 'Order must contain at least one product.';
+    END IF;
+
+    IF char_length(trim(COALESCE(p_customer_name, ''))) < 2 OR char_length(trim(COALESCE(p_customer_phone, ''))) < 7 OR char_length(trim(COALESCE(p_delivery_address, ''))) < 3 THEN
+        RAISE EXCEPTION 'Valid recipient name, phone number, and detailed delivery address are required.';
+    END IF;
+
+    -- Idempotency check for offline queue synchronization
+    IF p_client_offline_id IS NOT NULL THEN
+        SELECT id, order_number, total_etb, order_status, payment_status
+        INTO v_existing_order
+        FROM public.orders
+        WHERE client_offline_id = p_client_offline_id AND customer_id = v_user_id
+        LIMIT 1;
+
+        IF FOUND THEN
+            RETURN jsonb_build_object(
+                'order_id', v_existing_order.id,
+                'order_number', v_existing_order.order_number,
+                'total_etb', v_existing_order.total_etb,
+                'order_status', v_existing_order.order_status,
+                'payment_status', v_existing_order.payment_status,
+                'deduplicated', TRUE
+            );
+        END IF;
+    END IF;
+
+    -- Validate Kebele & fetch authoritative delivery fee
+    SELECT * INTO v_kebele FROM public.kebeles WHERE id = p_kebele_id AND is_active = TRUE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Selected Chiro City kebele is not active or does not exist.';
+    END IF;
+
+    -- First pass: lock product rows in deterministic order to prevent deadlocks & overselling
+    FOR v_item IN
+        SELECT value FROM jsonb_array_elements(p_items) AS value
+        ORDER BY (value ->> 'product_id')
+    LOOP
+        v_qty := (v_item ->> 'quantity')::NUMERIC(10, 2);
+        IF v_qty IS NULL OR v_qty <= 0 THEN
+            RAISE EXCEPTION 'Invalid quantity for product %', v_item ->> 'product_id';
+        END IF;
+
+        SELECT p.*, fp.verification_status, fp.user_id AS farmer_user_id
+        INTO v_product
+        FROM public.products p
+        JOIN public.farmer_profiles fp ON fp.id = p.farmer_id
+        WHERE p.id = (v_item ->> 'product_id')::UUID
+        FOR UPDATE OF p;
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Product not found: %', v_item ->> 'product_id';
+        END IF;
+
+        IF v_product.verification_status <> 'verified' THEN
+            RAISE EXCEPTION 'Product "%" belongs to an unverified farmer and cannot be ordered.', v_product.name;
+        END IF;
+
+        IF NOT v_product.is_available OR v_product.available_quantity < v_qty THEN
+            RAISE EXCEPTION 'Insufficient stock for "%". Available: % %', v_product.name, v_product.available_quantity, v_product.unit;
+        END IF;
+
+        v_subtotal := v_subtotal + ROUND(v_product.price_etb * v_qty, 2);
+    END LOOP;
+
+    v_total := v_subtotal + v_kebele.delivery_fee;
+    v_order_number := 'CHR-' || to_char(NOW(), 'YYYYMMDD') || '-' || upper(substr(replace(gen_random_uuid()::TEXT, '-', ''), 1, 6));
+    v_tx_ref := 'TX-' || v_order_number || '-' || floor(extract(epoch FROM NOW()))::TEXT;
+    v_payment_status := CASE WHEN p_payment_method = 'cash_on_delivery' THEN 'cod_pending' ELSE 'pending' END;
+
+    INSERT INTO public.orders (
+        order_number, customer_id, kebele_id, customer_name, customer_phone,
+        delivery_address, delivery_instructions, payment_method, payment_status,
+        order_status, subtotal_etb, delivery_fee_etb, total_etb,
+        is_offline_synced, client_offline_id
+    )
+    VALUES (
+        v_order_number, v_user_id, p_kebele_id, trim(p_customer_name), trim(p_customer_phone),
+        trim(p_delivery_address), NULLIF(trim(COALESCE(p_delivery_instructions, '')), ''),
+        p_payment_method, v_payment_status, 'pending', v_subtotal, v_kebele.delivery_fee, v_total,
+        (p_client_offline_id IS NOT NULL), p_client_offline_id
+    )
+    RETURNING id INTO v_order_id;
+
+    -- Second pass: create order_items & deduct stock atomically
+    FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS value LOOP
+        v_qty := (v_item ->> 'quantity')::NUMERIC(10, 2);
+        SELECT p.*, fp.user_id AS farmer_user_id INTO v_product
+        FROM public.products p
+        JOIN public.farmer_profiles fp ON fp.id = p.farmer_id
+        WHERE p.id = (v_item ->> 'product_id')::UUID;
+
+        INSERT INTO public.order_items (
+            order_id, product_id, farmer_id, product_name, unit,
+            unit_price_etb, quantity, line_total_etb, farmer_status
+        )
+        VALUES (
+            v_order_id, v_product.id, v_product.farmer_id, v_product.name, v_product.unit,
+            v_product.price_etb, v_qty, ROUND(v_product.price_etb * v_qty, 2), 'pending'
+        );
+
+        UPDATE public.products
+        SET available_quantity = available_quantity - v_qty,
+            is_available = CASE WHEN (available_quantity - v_qty) <= 0 THEN FALSE ELSE is_available END
+        WHERE id = v_product.id;
+
+        IF NOT (v_product.farmer_user_id = ANY(v_farmer_ids)) THEN
+            v_farmer_ids := array_append(v_farmer_ids, v_product.farmer_user_id);
+        END IF;
+    END LOOP;
+
+    -- Create initial delivery assignment record
+    INSERT INTO public.delivery_assignments (order_id, status, delivery_fee_etb)
+    VALUES (v_order_id, 'Waiting for Assignment', v_kebele.delivery_fee);
+
+    -- Create initial payment record
+    INSERT INTO public.payments (
+        order_id, customer_id, payment_method, tx_ref, amount_etb, status, is_test_mode
+    )
+    VALUES (
+        v_order_id, v_user_id, p_payment_method, v_tx_ref, v_total,
+        CASE WHEN p_payment_method = 'cash_on_delivery' THEN 'cod_pending' ELSE 'initiated' END,
+        TRUE
+    );
+
+    -- Clear customer's active cart
+    DELETE FROM public.cart_items
+    WHERE cart_id IN (SELECT id FROM public.carts WHERE customer_id = v_user_id);
+
+    -- Notify customer
+    INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+    VALUES (
+        v_user_id,
+        'Order Placed: ' || v_order_number,
+        'Your order total is ' || v_total || ' ETB. Status: Pending farmer confirmation.',
+        'order',
+        v_order_id
+    );
+
+    -- Notify farmers
+    FOREACH v_fid IN ARRAY v_farmer_ids LOOP
+        INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+        VALUES (
+            v_fid,
+            'New Customer Order: ' || v_order_number,
+            'You have a new fresh produce order awaiting your confirmation.',
+            'order',
+            v_order_id
+        );
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'order_id', v_order_id,
+        'order_number', v_order_number,
+        'tx_ref', v_tx_ref,
+        'subtotal_etb', v_subtotal,
+        'delivery_fee_etb', v_kebele.delivery_fee,
+        'total_etb', v_total,
+        'order_status', 'pending',
+        'payment_status', v_payment_status,
+        'deduplicated', FALSE
+    );
+END;
+$$;
+
+-- 4. CUSTOMER ORDER CANCELLATION (Restores stock safely if eligible)
+CREATE OR REPLACE FUNCTION public.cancel_order_secure(
+    p_order_id UUID,
+    p_reason TEXT DEFAULT 'Cancelled by customer'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_user_id UUID := auth.uid();
+    v_order RECORD;
+    v_oi RECORD;
+BEGIN
+    SELECT * INTO v_order FROM public.orders WHERE id = p_order_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Order not found.';
+    END IF;
+
+    IF v_order.customer_id <> v_user_id AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Not authorized to cancel this order.';
+    END IF;
+
+    IF v_order.order_status NOT IN ('pending', 'accepted') THEN
+        RAISE EXCEPTION 'Order cannot be cancelled once preparation or delivery has started (status: %).', v_order.order_status;
+    END IF;
+
+    -- Restore inventory
+    FOR v_oi IN SELECT * FROM public.order_items WHERE order_id = p_order_id LOOP
+        UPDATE public.products
+        SET available_quantity = available_quantity + v_oi.quantity,
+            is_available = TRUE
+        WHERE id = v_oi.product_id;
+    END LOOP;
+
+    UPDATE public.orders
+    SET order_status = 'cancelled',
+        payment_status = CASE WHEN payment_status = 'paid_test' THEN 'refunded_test' ELSE 'cancelled' END,
+        cancellation_reason = COALESCE(NULLIF(trim(p_reason), ''), 'Cancelled by customer')
+    WHERE id = p_order_id;
+
+    UPDATE public.delivery_assignments
+    SET status = 'Failed Delivery',
+        failure_reason = 'Order cancelled'
+    WHERE order_id = p_order_id;
+
+    UPDATE public.payments
+    SET status = 'cancelled'
+    WHERE order_id = p_order_id AND status IN ('initiated', 'pending', 'cod_pending');
+
+    INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+    VALUES (
+        v_order.customer_id,
+        'Order Cancelled: ' || v_order.order_number,
+        'Your order has been cancelled and product quantities restored.',
+        'order',
+        p_order_id
+    );
+
+    RETURN jsonb_build_object('order_id', p_order_id, 'order_status', 'cancelled');
+END;
+$$;
+
+-- 5. FARMER ORDER ITEM RESPONSE
+CREATE OR REPLACE FUNCTION public.farmer_respond_order_item(
+    p_order_item_id UUID,
+    p_new_status TEXT,
+    p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_farmer_id UUID := public.current_farmer_id();
+    v_oi RECORD;
+    v_order RECORD;
+    v_all_ready BOOLEAN;
+    v_any_accepted BOOLEAN;
+    v_all_rejected BOOLEAN;
+    v_next_order_status TEXT;
+BEGIN
+    IF p_new_status NOT IN ('accepted', 'rejected', 'preparing', 'ready_for_pickup') THEN
+        RAISE EXCEPTION 'Invalid farmer status: %', p_new_status;
+    END IF;
+
+    SELECT * INTO v_oi FROM public.order_items WHERE id = p_order_item_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Order item not found.';
+    END IF;
+
+    IF v_oi.farmer_id <> v_farmer_id AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Not authorized to manage this order item.';
+    END IF;
+
+    SELECT * INTO v_order FROM public.orders WHERE id = v_oi.order_id FOR UPDATE;
+    IF v_order.order_status IN ('cancelled', 'delivered') THEN
+        RAISE EXCEPTION 'Cannot update items on a % order.', v_order.order_status;
+    END IF;
+
+    -- Restore stock if farmer rejects an item that wasn't already rejected
+    IF p_new_status = 'rejected' AND v_oi.farmer_status <> 'rejected' THEN
+        UPDATE public.products
+        SET available_quantity = available_quantity + v_oi.quantity,
+            is_available = TRUE
+        WHERE id = v_oi.product_id;
+    END IF;
+
+    UPDATE public.order_items
+    SET farmer_status = p_new_status,
+        rejection_reason = CASE WHEN p_new_status = 'rejected' THEN NULLIF(trim(p_reason), '') ELSE NULL END
+    WHERE id = p_order_item_id;
+
+    -- Recompute overall order status from all items
+    SELECT
+        BOOL_AND(farmer_status IN ('ready_for_pickup', 'rejected')) AND BOOL_OR(farmer_status = 'ready_for_pickup'),
+        BOOL_OR(farmer_status IN ('accepted', 'preparing', 'ready_for_pickup')),
+        BOOL_AND(farmer_status = 'rejected')
+    INTO v_all_ready, v_any_accepted, v_all_rejected
+    FROM public.order_items
+    WHERE order_id = v_oi.order_id;
+
+    IF v_all_rejected THEN
+        v_next_order_status := 'rejected';
+    ELSIF v_all_ready THEN
+        v_next_order_status := 'ready_for_pickup';
+    ELSIF EXISTS (SELECT 1 FROM public.order_items WHERE order_id = v_oi.order_id AND farmer_status = 'preparing') THEN
+        v_next_order_status := 'preparing';
+    ELSIF v_any_accepted THEN
+        v_next_order_status := 'accepted';
+    ELSE
+        v_next_order_status := 'pending';
+    END IF;
+
+    UPDATE public.orders SET order_status = v_next_order_status WHERE id = v_oi.order_id;
+
+    INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+    VALUES (
+        v_order.customer_id,
+        'Order Update: ' || v_order.order_number,
+        'Item "' || v_oi.product_name || '" status changed to ' || replace(p_new_status, '_', ' ') || '.',
+        'order',
+        v_order.id
+    );
+
+    RETURN jsonb_build_object(
+        'order_item_id', p_order_item_id,
+        'farmer_status', p_new_status,
+        'order_status', v_next_order_status
+    );
+END;
+$$;
+
+-- 6. DELIVERY ASSIGNMENT CLAIM & STATUS PROGRESSION
+CREATE OR REPLACE FUNCTION public.delivery_update_status(
+    p_assignment_id UUID,
+    p_new_status TEXT,
+    p_notes TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_delivery_id UUID := public.current_delivery_id();
+    v_is_admin BOOLEAN := public.is_admin();
+    v_da RECORD;
+    v_order RECORD;
+    v_item RECORD;
+    v_farmer_user UUID;
+    v_platform_fee_rate NUMERIC := 0.05;
+    v_farmer_net NUMERIC(12, 2);
+    v_farmer_fee NUMERIC(12, 2);
+BEGIN
+    IF p_new_status NOT IN ('Assigned', 'Accepted', 'Picked Up', 'Out for Delivery', 'Delivered', 'Failed Delivery') THEN
+        RAISE EXCEPTION 'Invalid delivery status: %', p_new_status;
+    END IF;
+
+    SELECT * INTO v_da FROM public.delivery_assignments WHERE id = p_assignment_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Delivery assignment not found.';
+    END IF;
+
+    SELECT * INTO v_order FROM public.orders WHERE id = v_da.order_id FOR UPDATE;
+
+    -- Claiming an open assignment
+    IF v_da.delivery_person_id IS NULL THEN
+        IF v_delivery_id IS NULL AND NOT v_is_admin THEN
+            RAISE EXCEPTION 'Only registered delivery personnel or administrators can claim deliveries.';
+        END IF;
+        IF p_new_status NOT IN ('Accepted', 'Assigned') THEN
+            RAISE EXCEPTION 'Available delivery must be accepted or assigned first.';
+        END IF;
+        UPDATE public.delivery_assignments
+        SET delivery_person_id = v_delivery_id,
+            status = p_new_status,
+            delivery_notes = COALESCE(NULLIF(trim(p_notes), ''), delivery_notes)
+        WHERE id = p_assignment_id;
+    ELSE
+        IF v_da.delivery_person_id <> v_delivery_id AND NOT v_is_admin THEN
+            RAISE EXCEPTION 'You are not assigned to this delivery.';
+        END IF;
+
+        UPDATE public.delivery_assignments
+        SET status = p_new_status,
+            pickup_confirmed_at = CASE WHEN p_new_status = 'Picked Up' THEN COALESCE(pickup_confirmed_at, NOW()) ELSE pickup_confirmed_at END,
+            delivered_at = CASE WHEN p_new_status = 'Delivered' THEN COALESCE(delivered_at, NOW()) ELSE delivered_at END,
+            failure_reason = CASE WHEN p_new_status = 'Failed Delivery' THEN NULLIF(trim(p_notes), '') ELSE failure_reason END,
+            delivery_notes = COALESCE(NULLIF(trim(p_notes), ''), delivery_notes)
+        WHERE id = p_assignment_id;
+    END IF;
+
+    -- Sync order_status with delivery progression
+    IF p_new_status IN ('Picked Up', 'Out for Delivery') THEN
+        UPDATE public.orders SET order_status = 'out_for_delivery' WHERE id = v_da.order_id;
+    ELSIF p_new_status = 'Delivered' THEN
+        UPDATE public.orders
+        SET order_status = 'delivered',
+            payment_status = CASE WHEN payment_method = 'cash_on_delivery' THEN 'cod_collected' ELSE payment_status END
+        WHERE id = v_da.order_id;
+
+        UPDATE public.payments
+        SET status = 'cod_collected', verified_at = COALESCE(verified_at, NOW())
+        WHERE order_id = v_da.order_id AND payment_method = 'cash_on_delivery' AND status = 'cod_pending';
+
+        IF v_da.delivery_person_id IS NOT NULL THEN
+            UPDATE public.delivery_profiles
+            SET total_deliveries = total_deliveries + 1
+            WHERE id = v_da.delivery_person_id;
+
+            -- Record test-mode settlement for delivery person
+            INSERT INTO public.settlements (
+                recipient_id, recipient_role, order_id, gross_amount_etb, platform_fee_etb, net_amount_etb, status, is_test_mode, settled_at
+            )
+            SELECT dp.user_id, 'delivery', v_da.order_id, v_da.delivery_fee_etb, 0, v_da.delivery_fee_etb, 'settled_test', TRUE, NOW()
+            FROM public.delivery_profiles dp
+            WHERE dp.id = v_da.delivery_person_id
+            ON CONFLICT (recipient_id, recipient_role, order_id) DO NOTHING;
+
+            INSERT INTO public.wallet_ledger (user_id, order_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
+            SELECT dp.user_id, v_da.order_id, 'settlement_test', v_da.delivery_fee_etb,
+                COALESCE((SELECT SUM(CASE WHEN entry_type IN ('credit_test','settlement_test','refund_test') THEN amount_etb ELSE -amount_etb END) FROM public.wallet_ledger wl WHERE wl.user_id = dp.user_id), 0) + v_da.delivery_fee_etb,
+                'Test-mode delivery earning for order ' || v_order.order_number, TRUE
+            FROM public.delivery_profiles dp
+            WHERE dp.id = v_da.delivery_person_id
+              AND v_da.delivery_fee_etb > 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM public.wallet_ledger wl
+                  WHERE wl.user_id = dp.user_id AND wl.order_id = v_da.order_id AND wl.entry_type = 'settlement_test'
+              );
+        END IF;
+
+        -- Record test-mode settlements for each farmer in the order
+        FOR v_item IN
+            SELECT farmer_id, SUM(line_total_etb) AS farmer_gross
+            FROM public.order_items
+            WHERE order_id = v_da.order_id AND farmer_status <> 'rejected'
+            GROUP BY farmer_id
+        LOOP
+            SELECT user_id INTO v_farmer_user FROM public.farmer_profiles WHERE id = v_item.farmer_id;
+            v_farmer_fee := ROUND(v_item.farmer_gross * v_platform_fee_rate, 2);
+            v_farmer_net := v_item.farmer_gross - v_farmer_fee;
+
+            INSERT INTO public.settlements (
+                recipient_id, recipient_role, order_id, gross_amount_etb, platform_fee_etb, net_amount_etb, status, is_test_mode, settled_at
+            )
+            VALUES (v_farmer_user, 'farmer', v_da.order_id, v_item.farmer_gross, v_farmer_fee, v_farmer_net, 'settled_test', TRUE, NOW())
+            ON CONFLICT (recipient_id, recipient_role, order_id) DO NOTHING;
+
+            IF v_farmer_net > 0 AND NOT EXISTS (
+                SELECT 1 FROM public.wallet_ledger
+                WHERE user_id = v_farmer_user AND order_id = v_da.order_id AND entry_type = 'settlement_test'
+            ) THEN
+                INSERT INTO public.wallet_ledger (user_id, order_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
+                VALUES (
+                    v_farmer_user, v_da.order_id, 'settlement_test', v_farmer_net,
+                    COALESCE((SELECT SUM(CASE WHEN entry_type IN ('credit_test','settlement_test','refund_test') THEN amount_etb ELSE -amount_etb END) FROM public.wallet_ledger wl WHERE wl.user_id = v_farmer_user), 0) + v_farmer_net,
+                    'Test-mode produce settlement for order ' || v_order.order_number, TRUE
+                );
+            END IF;
+        END LOOP;
+    END IF;
+
+    INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+    VALUES (
+        v_order.customer_id,
+        'Delivery Status: ' || p_new_status,
+        'Order ' || v_order.order_number || ' delivery status is now: ' || p_new_status || '.',
+        'delivery',
+        v_order.id
+    );
+
+    RETURN jsonb_build_object('assignment_id', p_assignment_id, 'status', p_new_status, 'order_id', v_da.order_id);
+END;
+$$;
+
+-- 7. ADMIN ASSIGN DELIVERY PERSON
+CREATE OR REPLACE FUNCTION public.admin_assign_delivery(
+    p_assignment_id UUID,
+    p_delivery_person_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_delivery_user_id UUID;
+    v_order_id UUID;
+BEGIN
+    IF NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Administrator privileges required.';
+    END IF;
+
+    SELECT user_id INTO v_delivery_user_id FROM public.delivery_profiles WHERE id = p_delivery_person_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Delivery personnel profile not found.';
+    END IF;
+
+    UPDATE public.delivery_assignments
+    SET delivery_person_id = p_delivery_person_id,
+        assigned_by = auth.uid(),
+        status = 'Assigned'
+    WHERE id = p_assignment_id
+    RETURNING order_id INTO v_order_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Delivery assignment not found.';
+    END IF;
+
+    INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+    VALUES (
+        v_delivery_user_id,
+        'New Delivery Assigned',
+        'An administrator assigned a fresh delivery request to you.',
+        'delivery',
+        v_order_id
+    );
+
+    RETURN jsonb_build_object('assignment_id', p_assignment_id, 'delivery_person_id', p_delivery_person_id, 'status', 'Assigned');
+END;
+$$;
+
+-- 8. IDEMPOTENT PAYMENT VERIFICATION (Server/Edge-Function called, never trusting duplicate callbacks)
+CREATE OR REPLACE FUNCTION public.verify_payment_test_tx(
+    p_tx_ref TEXT,
+    p_provider_ref TEXT,
+    p_status TEXT,
+    p_gateway_response JSONB DEFAULT '{}'::JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_payment RECORD;
+    v_order RECORD;
+    v_prev_bal NUMERIC(12, 2);
+BEGIN
+    IF p_status NOT IN ('success_test', 'failed', 'cancelled') THEN
+        RAISE EXCEPTION 'Invalid verification status.';
+    END IF;
+
+    SELECT * INTO v_payment FROM public.payments WHERE tx_ref = p_tx_ref FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Payment transaction reference not found: %', p_tx_ref;
+    END IF;
+
+    -- Prevent duplicate processing if already verified as success_test
+    IF v_payment.status = 'success_test' THEN
+        RETURN jsonb_build_object(
+            'tx_ref', p_tx_ref,
+            'status', v_payment.status,
+            'duplicate_ignored', TRUE
+        );
+    END IF;
+
+    UPDATE public.payments
+    SET status = p_status,
+        provider_ref = COALESCE(NULLIF(p_provider_ref, ''), provider_ref),
+        gateway_response = COALESCE(p_gateway_response, '{}'::JSONB),
+        verified_at = CASE WHEN p_status = 'success_test' THEN NOW() ELSE verified_at END
+    WHERE id = v_payment.id;
+
+    SELECT * INTO v_order FROM public.orders WHERE id = v_payment.order_id FOR UPDATE;
+
+    IF p_status = 'success_test' THEN
+        UPDATE public.orders SET payment_status = 'paid_test' WHERE id = v_order.id;
+
+        SELECT COALESCE(SUM(CASE WHEN entry_type IN ('credit_test','settlement_test','refund_test') THEN amount_etb ELSE -amount_etb END), 0)
+        INTO v_prev_bal
+        FROM public.wallet_ledger
+        WHERE user_id = v_payment.customer_id;
+
+        INSERT INTO public.wallet_ledger (user_id, order_id, payment_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
+        VALUES (
+            v_payment.customer_id, v_order.id, v_payment.id, 'debit_test', v_payment.amount_etb,
+            v_prev_bal - v_payment.amount_etb,
+            'Sandbox test payment (' || v_payment.payment_method || ') for ' || v_order.order_number, TRUE
+        );
+
+        INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+        VALUES (
+            v_payment.customer_id,
+            'Test Payment Recorded: ' || v_order.order_number,
+            'Sandbox test payment of ' || v_payment.amount_etb || ' ETB verified (Test Mode).',
+            'payment',
+            v_order.id
+        );
+    ELSE
+        UPDATE public.orders SET payment_status = p_status WHERE id = v_order.id;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'tx_ref', p_tx_ref,
+        'status', p_status,
+        'order_id', v_order.id,
+        'duplicate_ignored', FALSE
+    );
+END;
+$$;
+
+-- 9. ADMIN FARMER VERIFICATION
+CREATE OR REPLACE FUNCTION public.admin_verify_farmer(
+    p_farmer_profile_id UUID,
+    p_status TEXT,
+    p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_fp RECORD;
+BEGIN
+    IF NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Administrator privileges required.';
+    END IF;
+
+    IF p_status NOT IN ('verified', 'rejected', 'pending') THEN
+        RAISE EXCEPTION 'Invalid verification status.';
+    END IF;
+
+    UPDATE public.farmer_profiles
+    SET verification_status = p_status,
+        rejection_reason = CASE WHEN p_status = 'rejected' THEN NULLIF(trim(p_reason), '') ELSE NULL END,
+        verified_by = CASE WHEN p_status = 'verified' THEN auth.uid() ELSE verified_by END,
+        verified_at = CASE WHEN p_status = 'verified' THEN NOW() ELSE NULL END
+    WHERE id = p_farmer_profile_id
+    RETURNING * INTO v_fp;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Farmer profile not found.';
+    END IF;
+
+    INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+    VALUES (
+        v_fp.user_id,
+        'Farmer Verification: ' || upper(p_status),
+        CASE
+            WHEN p_status = 'verified' THEN 'Your farmer account has been verified! Your fresh produce can now be published to Chiro City customers.'
+            WHEN p_status = 'rejected' THEN 'Your farmer verification was not approved: ' || COALESCE(p_reason, 'Please review your details.')
+            ELSE 'Your farmer verification status is pending review.'
+        END,
+        'verification',
+        v_fp.id
+    );
+
+    RETURN jsonb_build_object('farmer_profile_id', v_fp.id, 'verification_status', v_fp.verification_status);
+END;
+$$;
+
+-- 10. ADMIN DASHBOARD ANALYTICS
+CREATE OR REPLACE FUNCTION public.admin_get_dashboard_stats()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Administrator privileges required.';
+    END IF;
+
+    RETURN jsonb_build_object(
+        'total_customers', (SELECT COUNT(*) FROM public.profiles WHERE role_name = 'customer'),
+        'total_farmers', (SELECT COUNT(*) FROM public.farmer_profiles),
+        'verified_farmers', (SELECT COUNT(*) FROM public.farmer_profiles WHERE verification_status = 'verified'),
+        'pending_farmers', (SELECT COUNT(*) FROM public.farmer_profiles WHERE verification_status = 'pending'),
+        'total_delivery_personnel', (SELECT COUNT(*) FROM public.delivery_profiles),
+        'total_products', (SELECT COUNT(*) FROM public.products),
+        'available_products', (SELECT COUNT(*) FROM public.products WHERE is_available = TRUE AND available_quantity > 0),
+        'total_orders', (SELECT COUNT(*) FROM public.orders),
+        'completed_orders', (SELECT COUNT(*) FROM public.orders WHERE order_status = 'delivered'),
+        'pending_orders', (SELECT COUNT(*) FROM public.orders WHERE order_status IN ('pending', 'accepted', 'preparing', 'ready_for_pickup', 'out_for_delivery')),
+        'cancelled_orders', (SELECT COUNT(*) FROM public.orders WHERE order_status IN ('cancelled', 'rejected')),
+        'total_sales_etb', (SELECT COALESCE(SUM(total_etb), 0) FROM public.orders WHERE order_status NOT IN ('cancelled', 'rejected')),
+        'delivered_sales_etb', (SELECT COALESCE(SUM(total_etb), 0) FROM public.orders WHERE order_status = 'delivered'),
+        'total_reviews', (SELECT COUNT(*) FROM public.reviews)
+    );
+END;
+$$;

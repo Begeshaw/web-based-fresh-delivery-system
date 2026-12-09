@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small data-i18n="brand_subtitle">Customer Portal</small></span>
+            </a>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <a href="/pages/cart.html" class="cart-pill">🛒 <span class="cart-badge" id="cart-count-badge">0</span></a>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-shell">
+        <aside class="dashboard-sidebar">
+            <div class="sidebar-profile">
+                <strong id="sidebar-user-name">Loading...</strong>
+                <small>Customer</small>
+            </div>
+            <ul class="sidebar-nav" id="cust-nav">
+                <li><button type="button" class="active" data-tab="overview">📊 Overview</button></li>
+                <li><button type="button" data-tab="browse">🥬 Browse Products</button></li>
+                <li><button type="button" data-tab="cart">🛒 Shopping Cart</button></li>
+                <li><button type="button" data-tab="orders">📦 My Orders</button></li>
+                <li><button type="button" data-tab="tracking">🚚 Delivery Tracking</button></li>
+                <li><button type="button" data-tab="profile">👤 My Profile</button></li>
+                <li><button type="button" data-tab="feedback">⭐ Feedback</button></li>
+            </ul>
+        </aside>
+
+        <main class="dashboard-main">
+            <section class="tab-panel active" id="tab-overview">
+                <div class="dashboard-header">
+                    <h1>Customer Overview</h1>
+                    <a href="/pages/products.html" class="btn btn-primary btn-sm">+ Order Fresh Produce</a>
+                </div>
+                <div class="kpi-grid" id="cust-kpis"></div>
+                <div id="cust-offline-queue-box"></div>
+                <div class="card">
+                    <h3 style="margin-bottom:0.85rem;color:var(--secondary);">Recent Orders</h3>
+                    <div id="cust-recent-orders"></div>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="tab-browse">
+                <div class="dashboard-header">
+                    <h1>Browse Fresh Produce</h1>
+                    <a href="/pages/products.html" class="btn btn-outline btn-sm">Open Full Catalog</a>
+                </div>
+                <div class="toolbar">
+                    <input type="search" id="cust-prod-search" class="form-control search-box" placeholder="Search produce...">
+                </div>
+                <div class="product-grid" id="cust-prod-grid"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-cart">
+                <div class="dashboard-header">
+                    <h1>Shopping Cart</h1>
+                    <a href="/pages/checkout.html" class="btn btn-primary btn-sm">Proceed to Checkout</a>
+                </div>
+                <div id="cust-cart-box"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-orders">
+                <div class="dashboard-header">
+                    <h1>My Orders</h1>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-orders">🔄 Refresh</button>
+                </div>
+                <div id="cust-orders-list" style="display:grid;gap:1rem;"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-tracking">
+                <div class="dashboard-header"><h1>Delivery Tracking</h1></div>
+                <div id="cust-tracking-list" style="display:grid;gap:1rem;"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-profile">
+                <div class="dashboard-header"><h1>My Profile</h1></div>
+                <form id="cust-profile-form" class="card" style="max-width:600px;">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="cp-name" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Phone Number</label>
+                        <input type="tel" id="cp-phone" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Default Chiro City Kebele</label>
+                        <select id="cp-kebele" class="form-control"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Detailed Delivery Address</label>
+                        <input type="text" id="cp-address" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Preferred Language</label>
+                        <select id="cp-lang" class="form-control">
+                            <option value="en">English</option>
+                            <option value="om">Afaan Oromo</option>
+                            <option value="am">አማርኛ</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Profile</button>
+                </form>
+            </section>
+
+            <section class="tab-panel" id="tab-feedback">
+                <div class="dashboard-header"><h1>Order Feedback &amp; Ratings</h1></div>
+                <div id="cust-feedback-box" style="display:grid;gap:1rem;"></div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { requireRole, updateMyProfile } from '/js/auth.js';
+        import { addToCart, getCartItems, removeCartItem, updateCartItemQuantity } from '/js/cart.js';
+        import { DELIVERY_STATUS_FLOW } from '/js/delivery.js';
+        import { getQueuedOfflineOrders, removeQueuedOfflineOrder } from '/js/offline-db.js';
+        import { cancelCustomerOrder, fetchCustomerOrders, fetchKebeles, submitProductReview } from '/js/orders.js';
+        import { initializeSandboxPayment, openLocalSandboxModal } from '/js/payments.js';
+        import { fetchProducts, renderProductCard } from '/js/products.js';
+        import { applyLanguage } from '/js/translations.js';
+        import { confirmDialog, escapeHtml, formatDate, formatEtb, showToast, statusBadge } from '/js/utils.js';
+
+        let ctx = null;
+        let orders = [];
+        let products = [];
+        let kebeles = [];
+
+        function setupTabs() {
+            document.querySelectorAll('#cust-nav button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#cust-nav button').forEach(b => b.classList.remove('active'));
+                    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                    btn.classList.add('active');
+                    document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
+                });
+            });
+        }
+
+        async function renderOverviewAndOrders() {
+            orders = await fetchCustomerOrders();
+            const queued = await getQueuedOfflineOrders();
+
+            const completed = orders.filter(o => o.order_status === 'delivered').length;
+            const active = orders.filter(o => !['delivered', 'cancelled', 'rejected'].includes(o.order_status)).length;
+            const totalSpent = orders.filter(o => !['cancelled', 'rejected'].includes(o.order_status)).reduce((s, o) => s + Number(o.total_etb), 0);
+
+            document.getElementById('cust-kpis').innerHTML = `
+                <div class="kpi-card"><span>Total Orders</span><strong>${orders.length}</strong></div>
+                <div class="kpi-card accent"><span>Active Orders</span><strong>${active}</strong></div>
+                <div class="kpi-card"><span>Delivered Orders</span><strong>${completed}</strong></div>
+                <div class="kpi-card"><span>Total Spend</span><strong>${formatEtb(totalSpent)}</strong></div>
+            `;
+
+            const queueBox = document.getElementById('cust-offline-queue-box');
+            if (queued.length) {
+                queueBox.innerHTML = `
+                    <div class="alert alert-warning" style="margin-bottom:1.25rem;">
+                        <strong>Offline Order Queue (${queued.length}):</strong> These orders remain <em>Pending Server Validation</em> until synchronized online.
+                        <div style="margin-top:0.5rem;display:grid;gap:0.4rem;">
+                            ${queued.map(q => `
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                                    <span><code>${escapeHtml(q.client_offline_id)}</code> — ${escapeHtml(q.sync_status)} ${q.sync_error ? `(${escapeHtml(q.sync_error)})` : ''}</span>
+                                    <button type="button" class="btn btn-sm btn-outline" data-drop-off="${escapeHtml(q.client_offline_id)}">Discard</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                queueBox.querySelectorAll('[data-drop-off]').forEach(b => {
+                    b.onclick = async () => {
+                        await removeQueuedOfflineOrder(b.dataset.dropOff);
+                        await renderOverviewAndOrders();
+                    };
+                });
+            } else {
+                queueBox.innerHTML = '';
+            }
+
+            document.getElementById('cust-recent-orders').innerHTML = orders.length ? `
+                <div class="table-wrap"><table class="data-table">
+                    <thead><tr><th>Order #</th><th>Kebele</th><th>Total</th><th>Order Status</th><th>Payment</th><th>Date</th></tr></thead>
+                    <tbody>
+                        ${orders.slice(0, 5).map(o => `
+                            <tr>
+                                <td><strong>${escapeHtml(o.order_number)}</strong></td>
+                                <td>${escapeHtml(o.kebele?.name || '—')}</td>
+                                <td>${formatEtb(o.total_etb)}</td>
+                                <td>${statusBadge(o.order_status)}</td>
+                                <td>${statusBadge(o.payment_status)}</td>
+                                <td>${formatDate(o.created_at)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table></div>
+            ` : '<div class="empty-state"><p>You have not placed any orders yet.</p></div>';
+
+            // Full Orders Tab
+            const ordersList = document.getElementById('cust-orders-list');
+            if (!orders.length) {
+                ordersList.innerHTML = '<div class="empty-state"><p>No orders yet.</p></div>';
+            } else {
+                ordersList.innerHTML = orders.map(o => {
+                    const canCancel = ['pending', 'accepted'].includes(o.order_status);
+                    const canPaySandbox = o.payment_method !== 'cash_on_delivery' && o.payment_status === 'pending';
+                    return `
+                        <div class="card">
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.75rem;margin-bottom:0.75rem;">
+                                <div>
+                                    <strong style="font-size:1.05rem;">${escapeHtml(o.order_number)}</strong>
+                                    <div style="font-size:0.84rem;color:var(--text-muted);">${formatDate(o.created_at)} • ${escapeHtml(o.kebele?.name || '')}</div>
+                                </div>
+                                <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
+                                    ${statusBadge(o.order_status)}
+                                    ${statusBadge(o.payment_status)}
+                                    <span class="badge badge-neutral">${escapeHtml(o.payment_method.replace(/_/g, ' '))}</span>
+                                </div>
+                            </div>
+                            <div style="font-size:0.9rem;margin-bottom:0.75rem;">
+                                ${(o.order_items || []).map(oi => `
+                                    <div style="display:flex;justify-content:space-between;padding:0.25rem 0;border-bottom:1px dashed var(--border);">
+                                        <span>${escapeHtml(oi.product_name)} × ${escapeHtml(oi.quantity)} ${escapeHtml(oi.unit)} (${escapeHtml(oi.farmer?.farm_name || 'Farmer')})</span>
+                                        <span>${formatEtb(oi.line_total_etb)} ${statusBadge(oi.farmer_status)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
+                                <div><strong>Total: ${formatEtb(o.total_etb)}</strong> <small style="color:var(--text-muted);">(incl. ${formatEtb(o.delivery_fee_etb)} delivery)</small></div>
+                                <div style="display:flex;gap:0.5rem;">
+                                    ${canPaySandbox ? `<button type="button" class="btn btn-sm btn-accent" data-pay="${escapeHtml(o.id)}" data-num="${escapeHtml(o.order_number)}" data-meth="${escapeHtml(o.payment_method)}">Complete Test Payment</button>` : ''}
+                                    ${canCancel ? `<button type="button" class="btn btn-sm btn-danger" data-cancel="${escapeHtml(o.id)}">Cancel Order</button>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                ordersList.querySelectorAll('[data-cancel]').forEach(btn => {
+                    btn.onclick = async () => {
+                        const ok = await confirmDialog({
+                            title: 'Cancel Order',
+                            message: 'Are you sure you want to cancel this order? Product stock will be restored.',
+                            confirmText: 'Cancel Order',
+                            danger: true
+                        });
+                        if (!ok) return;
+                        try {
+                            await cancelCustomerOrder(btn.dataset.cancel, 'Cancelled by customer');
+                            showToast('Order cancelled.');
+                            await renderOverviewAndOrders();
+                        } catch (err) {
+                            showToast(err.message, 'error');
+                        }
+                    };
+                });
+
+                ordersList.querySelectorAll('[data-pay]').forEach(btn => {
+                    btn.onclick = async () => {
+                        try {
+                            const initRes = await initializeSandboxPayment(btn.dataset.pay, btn.dataset.meth);
+                            if (initRes.mode === 'chapa_sandbox_api' && initRes.checkout_url) {
+                                window.location.href = initRes.checkout_url;
+                                return;
+                            }
+                            const res = await openLocalSandboxModal({
+                                txRef: initRes.tx_ref,
+                                orderNumber: btn.dataset.num,
+                                amountEtb: initRes.amount_etb,
+                                channel: btn.dataset.meth
+                            });
+                            showToast(`Test payment status: ${res.status}`);
+                            await renderOverviewAndOrders();
+                        } catch (err) {
+                            showToast(err.message, 'error');
+                        }
+                    };
+                });
+            }
+
+            // Delivery Tracking Tab
+            const trackingList = document.getElementById('cust-tracking-list');
+            trackingList.innerHTML = orders.length ? orders.map(o => {
+                const da = o.delivery_assignment?.[0] || o.delivery_assignment || null;
+                const currentStatus = da?.status || 'Waiting for Assignment';
+                const idx = DELIVERY_STATUS_FLOW.indexOf(currentStatus);
+                return `
+                    <div class="card">
+                        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+                            <strong>${escapeHtml(o.order_number)} • ${escapeHtml(o.kebele?.name || '')}</strong>
+                            ${statusBadge(currentStatus)}
+                        </div>
+                        <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0.35rem;">
+                            Address: ${escapeHtml(o.delivery_address)}
+                            ${da?.delivery_person ? ` • Courier: <strong>${escapeHtml(da.delivery_person.user?.full_name || '')}</strong> (${escapeHtml(da.delivery_person.user?.phone || '')})` : ''}
+                        </p>
+                        <div class="timeline">
+                            ${DELIVERY_STATUS_FLOW.slice(0, 6).map((st, i) => `
+                                <span class="timeline-step ${i < idx ? 'done' : i === idx ? 'current' : ''}">${escapeHtml(st)}</span>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('') : '<div class="empty-state"><p>No deliveries to track yet.</p></div>';
+
+            // Feedback Tab (only delivered orders)
+            const delivered = orders.filter(o => o.order_status === 'delivered');
+            const fbBox = document.getElementById('cust-feedback-box');
+            if (!delivered.length) {
+                fbBox.innerHTML = '<div class="empty-state"><p>You can rate products once an order is marked Delivered.</p></div>';
+            } else {
+                fbBox.innerHTML = delivered.map(o => `
+                    <div class="card">
+                        <h4 style="color:var(--secondary);margin-bottom:0.75rem;">Order ${escapeHtml(o.order_number)}</h4>
+                        ${(o.order_items || []).map(oi => `
+                            <form class="review-form" data-order="${escapeHtml(o.id)}" data-prod="${escapeHtml(oi.product_id)}" data-farmer="${escapeHtml(oi.farmer_id)}" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;padding:0.5rem 0;border-bottom:1px solid var(--border);">
+                                <strong style="min-width:140px;">${escapeHtml(oi.product_name)}</strong>
+                                <select name="rating" class="form-control" style="max-width:130px;" required>
+                                    <option value="5">★★★★★ (5)</option>
+                                    <option value="4">★★★★☆ (4)</option>
+                                    <option value="3">★★★☆☆ (3)</option>
+                                    <option value="2">★★☆☆☆ (2)</option>
+                                    <option value="1">★☆☆☆☆ (1)</option>
+                                </select>
+                                <input type="text" name="comment" class="form-control" style="flex:1 1 200px;" placeholder="Share your feedback on produce freshness...">
+                                <button type="submit" class="btn btn-sm btn-primary">Submit Review</button>
+                            </form>
+                        `).join('')}
+                    </div>
+                `).join('');
+
+                fbBox.querySelectorAll('.review-form').forEach(f => {
+                    f.onsubmit = async (e) => {
+                        e.preventDefault();
+                        try {
+                            await submitProductReview({
+                                orderId: f.dataset.order,
+                                productId: f.dataset.prod,
+                                farmerId: f.dataset.farmer,
+                                rating: f.rating.value,
+                                comment: f.comment.value
+                            });
+                            showToast('Thank you for your feedback!');
+                        } catch (err) {
+                            showToast(err.message.includes('duplicate') ? 'You already reviewed this item.' : err.message, 'warning');
+                        }
+                    };
+                });
+            }
+        }
+
+        async function renderCartTab() {
+            const box = document.getElementById('cust-cart-box');
+            const items = await getCartItems();
+            if (!items.length) {
+                box.innerHTML = '<div class="empty-state"><p>Your shopping cart is empty.</p></div>';
+                return;
+            }
+            const sub = items.reduce((s, i) => s + i.price_etb * i.quantity, 0);
+            box.innerHTML = `
+                <div class="table-wrap"><table class="data-table">
+                    <thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Subtotal</th><th>Action</th></tr></thead>
+                    <tbody>
+                        ${items.map(i => `
+                            <tr>
+                                <td><strong>${escapeHtml(i.name)}</strong></td>
+                                <td>${formatEtb(i.price_etb)} / ${escapeHtml(i.unit)}</td>
+                                <td>
+                                    <div class="qty-stepper">
+                                        <button type="button" data-cdec="${escapeHtml(i.product_id)}">−</button>
+                                        <span>${escapeHtml(i.quantity)}</span>
+                                        <button type="button" data-cinc="${escapeHtml(i.product_id)}">+</button>
+                                    </div>
+                                </td>
+                                <td>${formatEtb(i.price_etb * i.quantity)}</td>
+                                <td><button type="button" class="btn btn-sm btn-danger" data-crem="${escapeHtml(i.product_id)}">Remove</button></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;">
+                    <strong>Subtotal: ${formatEtb(sub)}</strong>
+                    <a href="/pages/checkout.html" class="btn btn-primary">Checkout Now →</a>
+                </div>
+            `;
+            items.forEach(i => {
+                box.querySelector(`[data-cdec="${i.product_id}"]`).onclick = async () => { await updateCartItemQuantity(i.product_id, i.quantity - 1); await renderCartTab(); };
+                box.querySelector(`[data-cinc="${i.product_id}"]`).onclick = async () => { await updateCartItemQuantity(i.product_id, i.quantity + 1); await renderCartTab(); };
+                box.querySelector(`[data-crem="${i.product_id}"]`).onclick = async () => { await removeCartItem(i.product_id); await renderCartTab(); };
+            });
+        }
+
+        async function renderBrowseTab() {
+            products = await fetchProducts();
+            const grid = document.getElementById('cust-prod-grid');
+            const search = document.getElementById('cust-prod-search');
+            const draw = () => {
+                const q = search.value.trim().toLowerCase();
+                const list = q ? products.filter(p => p.name.toLowerCase().includes(q)) : products;
+                grid.innerHTML = '';
+                list.forEach(p => grid.appendChild(renderProductCard(p, async (prod) => {
+                    await addToCart(prod, 1);
+                    await renderCartTab();
+                })));
+            };
+            search.oninput = draw;
+            draw();
+        }
+
+        async function init() {
+            await initShell();
+            ctx = await requireRole(['customer', 'admin']);
+            if (!ctx) return;
+
+            document.getElementById('sidebar-user-name').textContent = ctx.profile.full_name;
+            setupTabs();
+
+            kebeles = await fetchKebeles();
+            const kebSel = document.getElementById('cp-kebele');
+            kebSel.innerHTML = '<option value="">-- Select Default Kebele --</option>' +
+                kebeles.map(k => `<option value="${escapeHtml(k.id)}">${escapeHtml(k.name)}</option>`).join('');
+
+            document.getElementById('cp-name').value = ctx.profile.full_name || '';
+            document.getElementById('cp-phone').value = ctx.profile.phone || '';
+            document.getElementById('cp-kebele').value = ctx.profile.kebele_id || '';
+            document.getElementById('cp-address').value = ctx.profile.address_detail || '';
+            document.getElementById('cp-lang').value = ctx.profile.preferred_language || 'en';
+
+            document.getElementById('cust-profile-form').onsubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    const updated = await updateMyProfile({
+                        full_name: document.getElementById('cp-name').value.trim(),
+                        phone: document.getElementById('cp-phone').value.trim(),
+                        kebele_id: document.getElementById('cp-kebele').value || null,
+                        address_detail: document.getElementById('cp-address').value.trim(),
+                        preferred_language: document.getElementById('cp-lang').value
+                    });
+                    await applyLanguage(updated.preferred_language);
+                    document.getElementById('sidebar-user-name').textContent = updated.full_name;
+                    showToast('Profile saved.');
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            };
+
+            document.getElementById('btn-refresh-orders').onclick = renderOverviewAndOrders;
+            await Promise.all([renderOverviewAndOrders(), renderCartTab(), renderBrowseTab()]);
+        }
+
+        init();
+    </script>
+</body>
+</html>

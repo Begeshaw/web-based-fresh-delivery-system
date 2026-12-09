@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small data-i18n="brand_subtitle">Oda Bultum University • Chiro City</small></span>
+            </a>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <a href="/pages/register.html" class="btn btn-outline btn-sm" data-i18n="nav_register">Register</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="auth-wrapper">
+        <div class="auth-card">
+            <h1 data-i18n="login_title">Sign In to Chiro Fresh</h1>
+            <p class="sub" data-i18n="login_sub">Access your Customer, Farmer, Delivery, or Administrator dashboard.</p>
+
+            <div id="login-alert"></div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-email" data-i18n="lbl_email">Email Address</label>
+                    <input type="email" id="login-email" class="form-control" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="login-password" data-i18n="lbl_password">Password</label>
+                    <input type="password" id="login-password" class="form-control" required minlength="6" autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="btn-login" data-i18n="nav_login">Sign In</button>
+            </form>
+
+            <p style="text-align:center;margin-top:1.25rem;font-size:0.9rem;color:var(--text-muted);">
+                New to Chiro Fresh Delivery? <a href="/pages/register.html"><strong>Create an account</strong></a>
+            </p>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { getDashboardUrl, signInUser } from '/js/auth.js';
+        import { escapeHtml, getQueryParam } from '/js/utils.js';
+
+        (async () => {
+            const ctx = await initShell();
+            if (ctx?.profile) {
+                const next = getQueryParam('next');
+                window.location.replace(next || getDashboardUrl(ctx.profile.role_name));
+                return;
+            }
+
+            const alertBox = document.getElementById('login-alert');
+            if (getQueryParam('reason') === 'inactive') {
+                alertBox.innerHTML = '<div class="alert alert-danger">Your account is currently deactivated. Contact an administrator.</div>';
+            }
+
+            document.getElementById('login-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                alertBox.innerHTML = '';
+                const btn = document.getElementById('btn-login');
+                btn.disabled = true;
+                btn.textContent = 'Signing in...';
+
+                try {
+                    const email = document.getElementById('login-email').value;
+                    const password = document.getElementById('login-password').value;
+                    const userCtx = await signInUser(email, password);
+                    const next = getQueryParam('next');
+                    window.location.replace(next || getDashboardUrl(userCtx?.profile?.role_name));
+                } catch (err) {
+                    alertBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message || 'Sign in failed.')}</div>`;
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Sign In';
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

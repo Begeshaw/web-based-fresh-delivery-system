@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fresh Produce Catalog • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small data-i18n="brand_subtitle">Oda Bultum University • Chiro City</small></span>
+            </a>
+            <button type="button" class="nav-toggle" aria-label="Menu">☰</button>
+            <ul class="nav-links">
+                <li><a href="/index.html" data-i18n="nav_home">Home</a></li>
+                <li><a href="/pages/products.html" class="active" data-i18n="nav_products">Fresh Produce</a></li>
+                <li><a href="/pages/cart.html" data-i18n="nav_cart">Cart</a></li>
+            </ul>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <a href="/pages/cart.html" class="cart-pill">🛒 <span class="cart-badge" id="cart-count-badge">0</span></a>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="section">
+        <div class="container">
+            <div class="section-header">
+                <div>
+                    <h1 data-i18n="nav_products">Fresh Produce</h1>
+                    <p data-i18n="sec_categories_sub">Explore daily harvests directly from verified Chiro area farmers.</p>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="search-box">
+                    <input type="search" id="search-input" class="form-control" data-i18n-placeholder="search_placeholder" placeholder="Search potatoes, tomatoes, mango...">
+                </div>
+                <select id="category-filter" class="form-control" style="max-width:240px;">
+                    <option value="">All Categories</option>
+                </select>
+                <select id="sort-filter" class="form-control" style="max-width:200px;">
+                    <option value="featured">Featured First</option>
+                    <option value="price_asc">Price: Low to High</option>
+                    <option value="price_desc">Price: High to Low</option>
+                    <option value="name_asc">Name: A to Z</option>
+                </select>
+            </div>
+
+            <div id="catalog-grid" class="product-grid">
+                <div class="loading-box" style="grid-column:1/-1;"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { fetchCategories, fetchProducts, renderProductCard } from '/js/products.js';
+        import { addToCart } from '/js/cart.js';
+        import { localizedField, t } from '/js/translations.js';
+        import { escapeHtml, getQueryParam } from '/js/utils.js';
+
+        let allCategories = [];
+        let allProducts = [];
+
+        async function loadCatalog() {
+            await initShell();
+
+            const searchInput = document.getElementById('search-input');
+            const catSelect = document.getElementById('category-filter');
+            const sortSelect = document.getElementById('sort-filter');
+            const grid = document.getElementById('catalog-grid');
+
+            const initialCat = getQueryParam('category') || '';
+            const initialQ = getQueryParam('q') || '';
+            searchInput.value = initialQ;
+
+            function populateCategories() {
+                const current = catSelect.value || initialCat;
+                catSelect.innerHTML = `<option value="">${escapeHtml(t('cat_all', 'All Categories'))}</option>` +
+                    allCategories.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || '')} ${escapeHtml(localizedField(c, 'name'))}</option>`).join('');
+                catSelect.value = current;
+            }
+
+            function renderFiltered() {
+                const q = searchInput.value.trim().toLowerCase();
+                const catId = catSelect.value;
+                const sort = sortSelect.value;
+
+                let list = allProducts.filter(p => {
+                    if (catId && p.category_id !== catId) return false;
+                    if (q) {
+                        const hay = `${p.name} ${p.name_om || ''} ${p.name_am || ''} ${p.description} ${p.farmer?.farm_name || ''}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
+                    }
+                    return true;
+                });
+
+                if (sort === 'price_asc') list = [...list].sort((a, b) => Number(a.price_etb) - Number(b.price_etb));
+                if (sort === 'price_desc') list = [...list].sort((a, b) => Number(b.price_etb) - Number(a.price_etb));
+                if (sort === 'name_asc') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+
+                grid.innerHTML = '';
+                if (!list.length) {
+                    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">🥬</div><p>${escapeHtml(t('empty_products', 'No matching fresh produce found.'))}</p></div>`;
+                    return;
+                }
+                list.forEach(p => grid.appendChild(renderProductCard(p, addToCart)));
+            }
+
+            try {
+                [allCategories, allProducts] = await Promise.all([fetchCategories(), fetchProducts()]);
+                populateCategories();
+                renderFiltered();
+
+                searchInput.addEventListener('input', renderFiltered);
+                catSelect.addEventListener('change', renderFiltered);
+                sortSelect.addEventListener('change', renderFiltered);
+                window.addEventListener('chiro:lang-changed', () => {
+                    populateCategories();
+                    renderFiltered();
+                });
+            } catch (err) {
+                grid.innerHTML = `<div class="alert alert-danger" style="grid-column:1/-1;">${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        loadCatalog();
+    </script>
+</body>
+</html>

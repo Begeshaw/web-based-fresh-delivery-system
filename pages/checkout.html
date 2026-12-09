@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small data-i18n="brand_subtitle">Oda Bultum University • Chiro City</small></span>
+            </a>
+            <button type="button" class="nav-toggle" aria-label="Menu">☰</button>
+            <ul class="nav-links">
+                <li><a href="/index.html" data-i18n="nav_home">Home</a></li>
+                <li><a href="/pages/products.html" data-i18n="nav_products">Fresh Produce</a></li>
+                <li><a href="/pages/cart.html" data-i18n="nav_cart">Cart</a></li>
+            </ul>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <a href="/pages/cart.html" class="cart-pill">🛒 <span class="cart-badge" id="cart-count-badge">0</span></a>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="section">
+        <div class="container">
+            <h1 style="color:var(--secondary);margin-bottom:0.5rem;">Checkout &amp; Delivery Destination</h1>
+            <p style="color:var(--text-muted);margin-bottom:1.5rem;">
+                Select your configurable Chiro City kebele and preferred payment option. Final prices and inventory are securely validated by PostgreSQL.
+            </p>
+
+            <div class="alert alert-warning" data-i18n="test_mode_notice">
+                TEST MODE: Electronic payments use Chapa/Telebirr/CBE Birr Sandbox &amp; simulated wallet ledger only. No real money is processed.
+            </div>
+
+            <div id="checkout-status-box"></div>
+
+            <div class="split-layout" id="checkout-layout">
+                <form id="checkout-form" class="card">
+                    <h3 style="margin-bottom:1rem;color:var(--secondary);">Delivery Information (Chiro City)</h3>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="co-name" data-i18n="lbl_full_name">Full Name</label>
+                            <input type="text" id="co-name" class="form-control" required minlength="2">
+                        </div>
+                        <div class="form-group">
+                            <label for="co-phone" data-i18n="lbl_phone">Phone Number</label>
+                            <input type="tel" id="co-phone" class="form-control" placeholder="+2519..." required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="co-kebele" data-i18n="lbl_kebele">Chiro City Kebele</label>
+                        <select id="co-kebele" class="form-control" required>
+                            <option value="">Loading kebeles...</option>
+                        </select>
+                        <span class="form-hint">Kebeles and delivery fees are managed dynamically by system administrators.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="co-address" data-i18n="lbl_address">Detailed Delivery Address</label>
+                        <input type="text" id="co-address" class="form-control" placeholder="Street, landmark, house/compound description" required minlength="3">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="co-instructions" data-i18n="lbl_instructions">Delivery Instructions (Optional)</label>
+                        <textarea id="co-instructions" class="form-control" rows="2" placeholder="Call on arrival, near Oda Bultum gate, etc."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="co-payment" data-i18n="lbl_payment_method">Payment Method</label>
+                        <select id="co-payment" class="form-control" required>
+                            <option value="cash_on_delivery">Cash on Delivery (Pay upon receipt)</option>
+                            <option value="chapa_sandbox">Chapa Sandbox (Test Mode)</option>
+                            <option value="telebirr_sandbox">Telebirr via Chapa Sandbox (Test Mode)</option>
+                            <option value="cbe_birr_sandbox">CBE Birr via Chapa Sandbox (Test Mode)</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block" id="btn-submit-order" data-i18n="btn_place_order">Confirm Order</button>
+                </form>
+
+                <div class="card" id="checkout-summary">
+                    <div class="loading-box"><div class="spinner"></div></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { getCartItems, refreshCartBadge } from '/js/cart.js';
+        import { fetchKebeles, placeOrder } from '/js/orders.js';
+        import { initializeSandboxPayment, openLocalSandboxModal, verifySandboxPayment } from '/js/payments.js';
+        import { localizedField } from '/js/translations.js';
+        import { escapeHtml, formatEtb, getQueryParam, isValidEthiopianPhone, showToast } from '/js/utils.js';
+
+        async function loadCheckout() {
+            const ctx = await initShell();
+            const statusBox = document.getElementById('checkout-status-box');
+            const summaryEl = document.getElementById('checkout-summary');
+            const kebeleSel = document.getElementById('co-kebele');
+            const form = document.getElementById('checkout-form');
+
+            // Handle Chapa Sandbox return URL callback verification
+            const returnedTxRef = getQueryParam('tx_ref');
+            if (returnedTxRef && ctx?.profile) {
+                statusBox.innerHTML = '<div class="alert alert-info">Verifying sandbox payment transaction on server...</div>';
+                try {
+                    const verified = await verifySandboxPayment(returnedTxRef);
+                    if (verified.status === 'success_test') {
+                        statusBox.innerHTML = `<div class="alert alert-success">✅ Test-Mode Payment Verified! Ref: <code>${escapeHtml(returnedTxRef)}</code>. <a href="/pages/customer-dashboard.html">View My Orders →</a></div>`;
+                    } else {
+                        statusBox.innerHTML = `<div class="alert alert-warning">Payment status: <strong>${escapeHtml(verified.status)}</strong>. <a href="/pages/customer-dashboard.html">Check My Orders</a></div>`;
+                    }
+                } catch (err) {
+                    statusBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+                }
+            }
+
+            if (!ctx?.profile && navigator.onLine) {
+                statusBox.innerHTML = `
+                    <div class="alert alert-info">
+                        Please <a href="/pages/login.html?next=/pages/checkout.html"><strong>sign in</strong></a> or
+                        <a href="/pages/register.html"><strong>register</strong></a> to complete your order.
+                    </div>
+                `;
+            }
+
+            if (ctx?.profile) {
+                document.getElementById('co-name').value = ctx.profile.full_name || '';
+                document.getElementById('co-phone').value = ctx.profile.phone || '';
+                document.getElementById('co-address').value = ctx.profile.address_detail || '';
+            }
+
+            let items = await getCartItems();
+            let kebeles = [];
+
+            try {
+                kebeles = await fetchKebeles();
+                kebeleSel.innerHTML = `<option value="">-- Select Chiro City Kebele --</option>` +
+                    kebeles.map(k => `<option value="${escapeHtml(k.id)}">${escapeHtml(localizedField(k, 'name'))} (+${formatEtb(k.delivery_fee)})</option>`).join('');
+                if (ctx?.profile?.kebele_id) {
+                    kebeleSel.value = ctx.profile.kebele_id;
+                }
+            } catch (err) {
+                kebeleSel.innerHTML = '<option value="">Unable to load kebeles</option>';
+                showToast(err.message, 'error');
+            }
+
+            function renderSummary() {
+                if (!items.length) {
+                    summaryEl.innerHTML = `<div class="empty-state"><p>Your cart is empty.</p><a href="/pages/products.html" class="btn btn-primary btn-sm" style="margin-top:0.75rem;">Browse Produce</a></div>`;
+                    document.getElementById('btn-submit-order').disabled = true;
+                    return;
+                }
+                const selectedKebele = kebeles.find(k => k.id === kebeleSel.value);
+                const subtotal = items.reduce((s, i) => s + Number(i.price_etb) * Number(i.quantity), 0);
+                const fee = selectedKebele ? Number(selectedKebele.delivery_fee) : 0;
+                const total = subtotal + fee;
+
+                summaryEl.innerHTML = `
+                    <h3 style="margin-bottom:0.85rem;color:var(--secondary);">Order Summary</h3>
+                    <div style="display:grid;gap:0.5rem;margin-bottom:1rem;">
+                        ${items.map(i => `
+                            <div class="summary-line">
+                                <span>${escapeHtml(i.name)} × ${escapeHtml(i.quantity)} ${escapeHtml(i.unit)}</span>
+                                <strong>${formatEtb(Number(i.price_etb) * Number(i.quantity))}</strong>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="summary-line" style="border-top:1px solid var(--border);padding-top:0.65rem;">
+                        <span>Subtotal</span><strong>${formatEtb(subtotal)}</strong>
+                    </div>
+                    <div class="summary-line">
+                        <span>Delivery Fee ${selectedKebele ? `(~${selectedKebele.estimated_minutes} min)` : ''}</span>
+                        <strong>${selectedKebele ? formatEtb(fee) : 'Select Kebele'}</strong>
+                    </div>
+                    <div class="summary-total">
+                        <span>Estimated Total</span>
+                        <span>${formatEtb(total)}</span>
+                    </div>
+                `;
+            }
+
+            kebeleSel.addEventListener('change', renderSummary);
+            renderSummary();
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (navigator.onLine && !ctx?.profile) {
+                    window.location.href = '/pages/login.html?next=/pages/checkout.html';
+                    return;
+                }
+
+                const customerName = document.getElementById('co-name').value.trim();
+                const customerPhone = document.getElementById('co-phone').value.trim();
+                const kebeleId = kebeleSel.value;
+                const deliveryAddress = document.getElementById('co-address').value.trim();
+                const deliveryInstructions = document.getElementById('co-instructions').value.trim();
+                const paymentMethod = document.getElementById('co-payment').value;
+
+                if (!isValidEthiopianPhone(customerPhone)) {
+                    showToast('Please enter a valid Ethiopian phone number (e.g., +2519... or 09...).', 'warning');
+                    return;
+                }
+
+                const btn = document.getElementById('btn-submit-order');
+                btn.disabled = true;
+                btn.textContent = 'Processing...';
+
+                try {
+                    const result = await placeOrder({
+                        items,
+                        kebeleId,
+                        customerName,
+                        customerPhone,
+                        deliveryAddress,
+                        deliveryInstructions,
+                        paymentMethod
+                    });
+
+                    await refreshCartBadge();
+
+                    if (result.offline_queued) {
+                        statusBox.innerHTML = `
+                            <div class="alert alert-warning">
+                                <strong>Queued Offline (Pending Server Validation):</strong>
+                                Your order (<code>${escapeHtml(result.queued_record.client_offline_id)}</code>) is saved in IndexedDB.
+                                It will NOT be confirmed until internet connectivity returns and the server validates stock, prices, and permissions.
+                            </div>
+                        `;
+                        items = [];
+                        renderSummary();
+                        return;
+                    }
+
+                    if (paymentMethod !== 'cash_on_delivery') {
+                        const initRes = await initializeSandboxPayment(result.order_id, paymentMethod);
+                        if (initRes.mode === 'chapa_sandbox_api' && initRes.checkout_url) {
+                            window.location.href = initRes.checkout_url;
+                            return;
+                        }
+                        const simResult = await openLocalSandboxModal({
+                            txRef: initRes.tx_ref,
+                            orderNumber: result.order_number,
+                            amountEtb: result.total_etb,
+                            channel: paymentMethod
+                        });
+                        showToast(`Test payment status: ${simResult.status}`);
+                    } else {
+                        showToast(`Order ${result.order_number} placed!`);
+                    }
+
+                    window.location.href = `/pages/customer-dashboard.html?order=${encodeURIComponent(result.order_number)}`;
+                } catch (err) {
+                    showToast(err.message || 'Could not place order.', 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Confirm Order';
+                }
+            });
+        }
+
+        loadCheckout();
+    </script>
+</body>
+</html>

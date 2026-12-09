@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small data-i18n="brand_subtitle">Oda Bultum University • Chiro City</small></span>
+            </a>
+            <button type="button" class="nav-toggle" aria-label="Menu">☰</button>
+            <ul class="nav-links">
+                <li><a href="/index.html" data-i18n="nav_home">Home</a></li>
+                <li><a href="/pages/products.html" data-i18n="nav_products">Fresh Produce</a></li>
+                <li><a href="/pages/cart.html" class="active" data-i18n="nav_cart">Cart</a></li>
+            </ul>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <a href="/pages/cart.html" class="cart-pill">🛒 <span class="cart-badge" id="cart-count-badge">0</span></a>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="section">
+        <div class="container">
+            <div class="section-header">
+                <div>
+                    <h1 data-i18n="nav_cart">Shopping Cart</h1>
+                    <p>Review your fresh produce selection before choosing your Chiro City delivery kebele.</p>
+                </div>
+                <a href="/pages/products.html" class="btn btn-outline btn-sm">← Continue Shopping</a>
+            </div>
+
+            <div id="cart-content">
+                <div class="loading-box"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { getCartItems, updateCartItemQuantity, removeCartItem, clearCart } from '/js/cart.js';
+        import { t } from '/js/translations.js';
+        import { confirmDialog, escapeHtml, formatEtb, showToast } from '/js/utils.js';
+
+        async function renderCart() {
+            const container = document.getElementById('cart-content');
+            const items = await getCartItems();
+
+            if (!items.length) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">🛒</div>
+                        <h3>${escapeHtml(t('empty_cart', 'Your shopping cart is empty.'))}</h3>
+                        <p style="margin:0.5rem 0 1rem;">Add fresh vegetables, fruits, or root crops from Chiro City farmers.</p>
+                        <a href="/pages/products.html" class="btn btn-primary">${escapeHtml(t('hero_cta_browse', 'Browse Fresh Produce'))}</a>
+                    </div>
+                `;
+                return;
+            }
+
+            const subtotal = items.reduce((sum, i) => sum + Number(i.price_etb) * Number(i.quantity), 0);
+
+            container.innerHTML = `
+                <div class="split-layout">
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Unit Price</th>
+                                    <th>Quantity</th>
+                                    <th>Line Total</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${items.map(item => `
+                                    <tr>
+                                        <td>
+                                            <div style="display:flex;align-items:center;gap:0.75rem;">
+                                                <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" style="width:52px;height:52px;border-radius:8px;object-fit:cover;">
+                                                <div>
+                                                    <strong>${escapeHtml(item.name)}</strong>
+                                                    <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(item.farm_name || 'Verified Farmer')}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>${formatEtb(item.price_etb)} / ${escapeHtml(item.unit)}</td>
+                                        <td>
+                                            <div class="qty-stepper">
+                                                <button type="button" data-dec="${escapeHtml(item.product_id)}">−</button>
+                                                <span>${escapeHtml(item.quantity)}</span>
+                                                <button type="button" data-inc="${escapeHtml(item.product_id)}">+</button>
+                                            </div>
+                                        </td>
+                                        <td><strong>${formatEtb(Number(item.price_etb) * Number(item.quantity))}</strong></td>
+                                        <td>
+                                            <button type="button" class="btn btn-sm btn-danger" data-rem="${escapeHtml(item.product_id)}">Remove</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="card">
+                        <h3 style="margin-bottom:1rem;color:var(--secondary);">Order Summary</h3>
+                        <div class="summary-line"><span>Items Subtotal</span><strong>${formatEtb(subtotal)}</strong></div>
+                        <div class="summary-line"><span>Delivery Fee</span><span>Calculated by Kebele at Checkout</span></div>
+                        <div class="summary-total"><span>Estimated Subtotal</span><span>${formatEtb(subtotal)}</span></div>
+                        <div style="display:grid;gap:0.65rem;margin-top:1.25rem;">
+                            <a href="/pages/checkout.html" class="btn btn-primary btn-block" data-i18n="btn_checkout">${escapeHtml(t('btn_checkout', 'Proceed to Checkout'))}</a>
+                            <button type="button" class="btn btn-outline btn-block" id="btn-clear-cart">Clear Cart</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            items.forEach(item => {
+                container.querySelector(`[data-dec="${item.product_id}"]`)?.addEventListener('click', async () => {
+                    await updateCartItemQuantity(item.product_id, Number(item.quantity) - 1);
+                    await renderCart();
+                });
+                container.querySelector(`[data-inc="${item.product_id}"]`)?.addEventListener('click', async () => {
+                    const next = Number(item.quantity) + 1;
+                    if (item.available_quantity && next > Number(item.available_quantity)) {
+                        showToast(`Max available stock is ${item.available_quantity} ${item.unit}.`, 'warning');
+                        return;
+                    }
+                    await updateCartItemQuantity(item.product_id, next);
+                    await renderCart();
+                });
+                container.querySelector(`[data-rem="${item.product_id}"]`)?.addEventListener('click', async () => {
+                    await removeCartItem(item.product_id);
+                    await renderCart();
+                });
+            });
+
+            container.querySelector('#btn-clear-cart')?.addEventListener('click', async () => {
+                const ok = await confirmDialog({
+                    title: 'Clear Shopping Cart',
+                    message: 'Remove all items from your shopping cart?',
+                    confirmText: 'Clear Cart',
+                    danger: true
+                });
+                if (!ok) return;
+                await clearCart();
+                await renderCart();
+            });
+        }
+
+        (async () => {
+            await initShell();
+            await renderCart();
+        })();
+    </script>
+</body>
+</html>

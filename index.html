@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chiro Fresh Delivery • Fresh Agricultural Produce</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span>
+                    <span data-i18n="brand_title">Chiro Fresh Delivery</span>
+                    <small data-i18n="brand_subtitle">Oda Bultum University • Chiro City</small>
+                </span>
+            </a>
+
+            <button type="button" class="nav-toggle" aria-label="Menu">☰</button>
+
+            <ul class="nav-links">
+                <li><a href="/index.html" class="active" data-i18n="nav_home">Home</a></li>
+                <li><a href="/pages/products.html" data-i18n="nav_products">Fresh Produce</a></li>
+                <li><a href="/pages/cart.html" data-i18n="nav_cart">Cart</a></li>
+            </ul>
+
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language selector">
+                    <option value="en">English</option>
+                    <option value="om">Afaan Oromo</option>
+                    <option value="am">አማርኛ</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline hidden" data-install-pwa data-i18n="btn_install_app">Install App</button>
+                <a href="/pages/cart.html" class="cart-pill" aria-label="Shopping Cart">
+                    🛒 <span class="cart-badge" id="cart-count-badge">0</span>
+                </a>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="container hero-grid">
+                <div>
+                    <span class="hero-pill" data-i18n="hero_badge">Farm-to-Door Fresh Produce • Chiro City</span>
+                    <h1 data-i18n="hero_title">Fresh Agricultural Produce Delivered Across Chiro City</h1>
+                    <p data-i18n="hero_desc">
+                        Connecting verified local farmers, residents, and delivery personnel through one reliable platform.
+                        Order farm-fresh vegetables, fruits, and root crops in ETB with Cash on Delivery or Sandbox payment testing.
+                    </p>
+                    <div class="hero-cta">
+                        <a href="/pages/products.html" class="btn btn-primary" data-i18n="hero_cta_browse">Browse Fresh Produce</a>
+                        <a href="/pages/register.html?role=farmer" class="btn btn-accent" data-i18n="hero_cta_farmer">Join as a Farmer</a>
+                    </div>
+                    <div class="hero-metrics">
+                        <div class="hero-metric">
+                            <strong id="hero-farmer-count">—</strong>
+                            <span data-i18n="hero_metric_1">Verified Farmers</span>
+                        </div>
+                        <div class="hero-metric">
+                            <strong>5</strong>
+                            <span data-i18n="hero_metric_2">Fresh Categories</span>
+                        </div>
+                        <div class="hero-metric">
+                            <strong>PWA</strong>
+                            <span data-i18n="hero_metric_3">Offline Ready PWA</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hero-card">
+                    <div class="hero-mosaic">
+                        <a href="/pages/products.html?q=Tomato" class="hero-mini-item">
+                            <img src="/assets/images/products/tomato.svg" alt="Fresh Tomato">
+                            <h4>Tomato</h4>
+                            <span>Vegetables</span>
+                        </a>
+                        <a href="/pages/products.html?q=Avocado" class="hero-mini-item">
+                            <img src="/assets/images/products/avocado.svg" alt="Fresh Avocado">
+                            <h4>Avocado</h4>
+                            <span>Fruits</span>
+                        </a>
+                        <a href="/pages/products.html?q=Potato" class="hero-mini-item">
+                            <img src="/assets/images/products/potato.svg" alt="Fresh Potato">
+                            <h4>Potato</h4>
+                            <span>Root Crops</span>
+                        </a>
+                        <a href="/pages/products.html?q=Cabbage" class="hero-mini-item">
+                            <img src="/assets/images/products/cabbage.svg" alt="Fresh Cabbage">
+                            <h4>Cabbage</h4>
+                            <span>Green Vegetables</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <h2 data-i18n="sec_categories_title">Agricultural Categories</h2>
+                        <p data-i18n="sec_categories_sub">Explore daily harvests directly from verified Chiro area farmers.</p>
+                    </div>
+                    <a href="/pages/products.html" class="btn btn-outline btn-sm" data-i18n="cat_all">All Categories</a>
+                </div>
+                <div class="category-grid" id="home-categories">
+                    <div class="loading-box"><div class="spinner"></div></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" style="background:#ffffff;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <h2 data-i18n="sec_featured_title">Featured Fresh Produce</h2>
+                        <p data-i18n="sec_featured_sub">Live inventory retrieved dynamically from our PostgreSQL database.</p>
+                    </div>
+                    <a href="/pages/products.html" class="btn btn-primary btn-sm" data-i18n="hero_cta_browse">Browse Fresh Produce</a>
+                </div>
+                <div class="product-grid" id="home-featured-products">
+                    <div class="loading-box"><div class="spinner"></div></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <h2 data-i18n="sec_how_title">How Chiro Fresh Delivery Works</h2>
+                        <p data-i18n="sec_how_sub">Designed for speed, transparency, and fair farmer market access.</p>
+                    </div>
+                </div>
+                <div class="steps-grid">
+                    <div class="step-card">
+                        <div class="step-num">1</div>
+                        <h3 data-i18n="step_1_title">1. Browse & Select</h3>
+                        <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0.4rem;" data-i18n="step_1_desc">Filter fresh produce by category, compare ETB prices, and check real-time stock.</p>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-num">2</div>
+                        <h3 data-i18n="step_2_title">2. Choose Kebele & Pay</h3>
+                        <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0.4rem;" data-i18n="step_2_desc">Pick a configurable Chiro City kebele and pay via Cash on Delivery or Chapa Sandbox (Test Mode).</p>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-num">3</div>
+                        <h3 data-i18n="step_3_title">3. Farmer Prepares</h3>
+                        <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0.4rem;" data-i18n="step_3_desc">Verified farmers confirm and pack your harvest straight from the farm.</p>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-num">4</div>
+                        <h3 data-i18n="step_4_title">4. Doorstep Delivery</h3>
+                        <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0.4rem;" data-i18n="step_4_desc">Delivery personnel pick up and deliver fresh to your door with real status updates.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <h4>Chiro Fresh Delivery System</h4>
+                    <p style="font-size:0.88rem;color:#cde8d5;">
+                        Academic Final-Year Computer Science Project — Oda Bultum University,
+                        College of Natural and Computational Science, Department of Computer Science, Chiro City, Ethiopia.
+                    </p>
+                </div>
+                <div>
+                    <h4>Marketplace</h4>
+                    <ul>
+                        <li><a href="/pages/products.html">All Fresh Produce</a></li>
+                        <li><a href="/pages/cart.html">Shopping Cart</a></li>
+                        <li><a href="/pages/checkout.html">Checkout</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Portals</h4>
+                    <ul>
+                        <li><a href="/pages/login.html">Sign In</a></li>
+                        <li><a href="/pages/register.html?role=customer">Customer Registration</a></li>
+                        <li><a href="/pages/register.html?role=farmer">Farmer Registration</a></li>
+                        <li><a href="/pages/register.html?role=delivery">Delivery Personnel</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Payment Mode</h4>
+                    <p style="font-size:0.84rem;color:#cde8d5;">
+                        Cash on Delivery &amp; Chapa/Telebirr/CBE Birr Sandbox (Test Mode Only).
+                    </p>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <span>© 2026 Oda Bultum University — Department of Computer Science</span>
+                <span>Chiro City, West Hararghe, Ethiopia</span>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { fetchCategories, fetchProducts, renderProductCard } from '/js/products.js';
+        import { addToCart } from '/js/cart.js';
+        import { localizedField } from '/js/translations.js';
+        import { escapeHtml } from '/js/utils.js';
+        import { getSupabase } from '/js/supabase.js';
+
+        async function loadHome() {
+            await initShell();
+
+            const catGrid = document.getElementById('home-categories');
+            const prodGrid = document.getElementById('home-featured-products');
+
+            try {
+                const [categories, products] = await Promise.all([
+                    fetchCategories(),
+                    fetchProducts({ limit: 8 })
+                ]);
+
+                const renderCats = () => {
+                    catGrid.innerHTML = categories.map(cat => `
+                        <a href="/pages/products.html?category=${encodeURIComponent(cat.id)}" class="category-card">
+                            <div class="category-icon">${escapeHtml(cat.icon || '🌱')}</div>
+                            <h3>${escapeHtml(localizedField(cat, 'name'))}</h3>
+                            <p>${escapeHtml(cat.description || '')}</p>
+                        </a>
+                    `).join('') || '<div class="empty-state">No categories found.</div>';
+                };
+
+                const renderProds = () => {
+                    prodGrid.innerHTML = '';
+                    if (!products.length) {
+                        prodGrid.innerHTML = `
+                            <div class="empty-state" style="grid-column:1/-1;">
+                                <div class="empty-icon">🌾</div>
+                                <h3>No published products yet</h3>
+                                <p>Run <code>database/setup_all.sql</code> in Supabase SQL Editor and <code>npm run seed:demo</code> to load sample Chiro City produce.</p>
+                            </div>
+                        `;
+                        return;
+                    }
+                    products.slice(0, 8).forEach(p => prodGrid.appendChild(renderProductCard(p, addToCart)));
+                };
+
+                renderCats();
+                renderProds();
+                window.addEventListener('chiro:lang-changed', () => { renderCats(); renderProds(); });
+
+                try {
+                    const supabase = await getSupabase();
+                    const { count } = await supabase
+                        .from('farmer_profiles')
+                        .select('id', { count: 'exact', head: true })
+                        .eq('verification_status', 'verified');
+                    document.getElementById('hero-farmer-count').textContent = String(count ?? 0);
+                } catch {
+                    document.getElementById('hero-farmer-count').textContent = 'Local';
+                }
+            } catch (err) {
+                catGrid.innerHTML = `<div class="alert alert-warning" style="grid-column:1/-1;">${escapeHtml(err.message)}</div>`;
+                prodGrid.innerHTML = '';
+            }
+        }
+
+        loadHome();
+    </script>
+</body>
+</html>

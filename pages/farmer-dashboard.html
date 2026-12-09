@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Dashboard • Chiro Fresh Delivery</title>
+    <meta name="theme-color" content="#124824">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="/index.html" class="brand">
+                <span class="brand-mark">🌿</span>
+                <span><span data-i18n="brand_title">Chiro Fresh Delivery</span><small>Farmer Portal</small></span>
+            </a>
+            <div class="nav-actions">
+                <select class="lang-select" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromo</option><option value="am">አማርኛ</option></select>
+                <div id="nav-auth-area" style="display:flex;align-items:center;gap:0.5rem;"></div>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-shell">
+        <aside class="dashboard-sidebar">
+            <div class="sidebar-profile">
+                <strong id="sidebar-farm-name">Loading...</strong>
+                <small id="sidebar-verify-badge">Farmer</small>
+            </div>
+            <ul class="sidebar-nav" id="farmer-nav">
+                <li><button type="button" class="active" data-tab="overview">📊 Overview</button></li>
+                <li><button type="button" data-tab="products">🥬 My Products</button></li>
+                <li><button type="button" data-tab="add-product">➕ Add Product</button></li>
+                <li><button type="button" data-tab="orders">📦 Incoming Orders</button></li>
+                <li><button type="button" data-tab="reports">📈 Sales Reports</button></li>
+                <li><button type="button" data-tab="settlements">💳 Settlement Records</button></li>
+                <li><button type="button" data-tab="profile">👤 My Profile</button></li>
+            </ul>
+        </aside>
+
+        <main class="dashboard-main">
+            <div id="farmer-verification-banner"></div>
+
+            <section class="tab-panel active" id="tab-overview">
+                <div class="dashboard-header"><h1>Farmer Overview</h1></div>
+                <div class="kpi-grid" id="farmer-kpis"></div>
+                <div class="card">
+                    <h3 style="margin-bottom:0.85rem;color:var(--secondary);">Recent Incoming Order Items</h3>
+                    <div id="farmer-recent-orders"></div>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="tab-products">
+                <div class="dashboard-header">
+                    <h1>My Agricultural Products</h1>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-go-add-prod">+ Add Product</button>
+                </div>
+                <div class="table-wrap" id="farmer-products-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-add-product">
+                <div class="dashboard-header"><h1 id="prod-form-title">Add New Agricultural Product</h1></div>
+                <form id="farmer-product-form" class="card" style="max-width:720px;">
+                    <input type="hidden" id="pf-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Product Name (English) *</label>
+                            <input type="text" id="pf-name" class="form-control" required placeholder="e.g., Tomato">
+                        </div>
+                        <div class="form-group">
+                            <label>Category *</label>
+                            <select id="pf-category" class="form-control" required></select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Name in Afaan Oromo</label>
+                            <input type="text" id="pf-name-om" class="form-control" placeholder="e.g., Timaatima">
+                        </div>
+                        <div class="form-group">
+                            <label>Name in Amharic</label>
+                            <input type="text" id="pf-name-am" class="form-control" placeholder="e.g., ቲማቲም">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Unit *</label>
+                            <select id="pf-unit" class="form-control" required>
+                                <option value="kg">kg</option>
+                                <option value="bunch">bunch</option>
+                                <option value="piece">piece</option>
+                                <option value="crate">crate</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Price (ETB) *</label>
+                            <input type="number" id="pf-price" class="form-control" min="1" step="0.5" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Available Quantity *</label>
+                            <input type="number" id="pf-qty" class="form-control" min="0" step="0.5" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Harvest Information</label>
+                            <input type="text" id="pf-harvest" class="form-control" placeholder="e.g., Harvested this morning">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Product Description *</label>
+                        <textarea id="pf-desc" class="form-control" rows="3" required></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Upload Product Photo (JPG/PNG/WebP)</label>
+                            <input type="file" id="pf-file" class="form-control" accept="image/jpeg,image/png,image/webp">
+                        </div>
+                        <div class="form-group">
+                            <label>Or Image URL</label>
+                            <input type="text" id="pf-img-url" class="form-control" placeholder="/assets/images/products/tomato.svg">
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:0.75rem;">
+                        <button type="submit" class="btn btn-primary" id="pf-submit-btn">Save Product</button>
+                        <button type="button" class="btn btn-outline hidden" id="pf-cancel-edit">Cancel Edit</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="tab-panel" id="tab-orders">
+                <div class="dashboard-header"><h1>Incoming Customer Orders</h1></div>
+                <div id="farmer-orders-list" style="display:grid;gap:1rem;"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-reports">
+                <div class="dashboard-header">
+                    <h1>Sales Reports</h1>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-export-farmer-csv">⬇ Export CSV</button>
+                </div>
+                <div class="table-wrap" id="farmer-sales-table"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-settlements">
+                <div class="dashboard-header">
+                    <h1>Settlement &amp; Test-Mode Wallet Records</h1>
+                    <span class="badge badge-test">TEST MODE ONLY</span>
+                </div>
+                <div id="farmer-settlements-box"></div>
+            </section>
+
+            <section class="tab-panel" id="tab-profile">
+                <div class="dashboard-header"><h1>Farmer Profile</h1></div>
+                <form id="farmer-profile-form" class="card" style="max-width:640px;">
+                    <div class="form-row">
+                        <div class="form-group"><label>Owner Full Name</label><input type="text" id="fp-owner" class="form-control" required></div>
+                        <div class="form-group"><label>Phone</label><input type="tel" id="fp-phone" class="form-control"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Farm Name</label><input type="text" id="fp-farm" class="form-control" required></div>
+                        <div class="form-group"><label>Farm Location</label><input type="text" id="fp-loc" class="form-control" required></div>
+                    </div>
+                    <div class="form-group"><label>ID / License Reference</label><input type="text" id="fp-doc" class="form-control"></div>
+                    <div class="form-group"><label>Farm Description</label><textarea id="fp-desc" class="form-control" rows="3"></textarea></div>
+                    <button type="submit" class="btn btn-primary">Save Farmer Profile</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initShell } from '/js/app.js';
+        import { requireRole, updateMyProfile } from '/js/auth.js';
+        import { fetchFarmerOrderItems, respondToFarmerOrderItem } from '/js/orders.js';
+        import { fetchMySettlements, fetchMyWalletLedger } from '/js/payments.js';
+        import { fetchCategories, uploadProductImage } from '/js/products.js';
+        import { getSupabase } from '/js/supabase.js';
+        import { confirmDialog, escapeHtml, formatDate, formatEtb, showToast, statusBadge } from '/js/utils.js';
+
+        let ctx = null;
+        let myProducts = [];
+        let myOrderItems = [];
+
+        function switchTab(tabId) {
+            document.querySelectorAll('#farmer-nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabId}`));
+        }
+
+        async function loadFarmerData() {
+            const supabase = await getSupabase();
+            const fp = ctx.farmerProfile;
+            if (!fp) return;
+
+            const isVerified = fp.verification_status === 'verified';
+            document.getElementById('sidebar-farm-name').textContent = fp.farm_name;
+            document.getElementById('sidebar-verify-badge').textContent = `Farmer • ${fp.verification_status}`;
+
+            const banner = document.getElementById('farmer-verification-banner');
+            if (!isVerified) {
+                banner.innerHTML = `
+                    <div class="alert alert-warning">
+                        <strong>Verification Status: ${escapeHtml(fp.verification_status.toUpperCase())}</strong> —
+                        An administrator must verify your farmer account before you can publish agricultural products to Chiro City customers.
+                        ${fp.rejection_reason ? `<br>Reason: ${escapeHtml(fp.rejection_reason)}` : ''}
+                    </div>
+                `;
+                document.getElementById('pf-submit-btn').disabled = true;
+            } else {
+                banner.innerHTML = '';
+                document.getElementById('pf-submit-btn').disabled = false;
+            }
+
+            const { data: prods } = await supabase
+                .from('products')
+                .select('*, category:categories(name)')
+                .eq('farmer_id', fp.id)
+                .order('created_at', { ascending: false });
+            myProducts = prods || [];
+
+            myOrderItems = await fetchFarmerOrderItems();
+            const pendingCount = myOrderItems.filter(i => i.farmer_status === 'pending').length;
+            const totalRevenue = myOrderItems.filter(i => i.farmer_status !== 'rejected' && i.order?.order_status !== 'cancelled')
+                .reduce((s, i) => s + Number(i.line_total_etb), 0);
+
+            document.getElementById('farmer-kpis').innerHTML = `
+                <div class="kpi-card"><span>My Products</span><strong>${myProducts.length}</strong></div>
+                <div class="kpi-card accent"><span>Pending Order Items</span><strong>${pendingCount}</strong></div>
+                <div class="kpi-card"><span>Total Order Items</span><strong>${myOrderItems.length}</strong></div>
+                <div class="kpi-card"><span>Gross Sales</span><strong>${formatEtb(totalRevenue)}</strong></div>
+            `;
+
+            // Products Table
+            const pTable = document.getElementById('farmer-products-table');
+            pTable.innerHTML = myProducts.length ? `<table class="data-table">
+                <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                    ${myProducts.map(p => `
+                        <tr>
+                            <td><strong>${escapeHtml(p.name)}</strong><br><small style="color:var(--text-muted);">${escapeHtml(p.harvest_info || '')}</small></td>
+                            <td>${escapeHtml(p.category?.name || '')}</td>
+                            <td>${formatEtb(p.price_etb)} / ${escapeHtml(p.unit)}</td>
+                            <td>${escapeHtml(p.available_quantity)}</td>
+                            <td>${p.is_available ? '<span class="badge badge-success">Available</span>' : '<span class="badge badge-neutral">Unavailable</span>'}</td>
+                            <td style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-sm btn-outline" data-edit-p="${escapeHtml(p.id)}">Edit</button>
+                                <button type="button" class="btn btn-sm btn-outline" data-toggle-p="${escapeHtml(p.id)}">${p.is_available ? 'Pause' : 'Enable'}</button>
+                                <button type="button" class="btn btn-sm btn-danger" data-del-p="${escapeHtml(p.id)}">Delete</button>
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>` : '<div class="empty-state"><p>No products added yet.</p></div>';
+
+            pTable.querySelectorAll('[data-edit-p]').forEach(b => {
+                b.onclick = () => {
+                    const prod = myProducts.find(x => x.id === b.dataset.editP);
+                    if (!prod) return;
+                    document.getElementById('prod-form-title').textContent = `Edit Product: ${prod.name}`;
+                    document.getElementById('pf-id').value = prod.id;
+                    document.getElementById('pf-name').value = prod.name;
+                    document.getElementById('pf-name-om').value = prod.name_om || '';
+                    document.getElementById('pf-name-am').value = prod.name_am || '';
+                    document.getElementById('pf-category').value = prod.category_id;
+                    document.getElementById('pf-unit').value = prod.unit;
+                    document.getElementById('pf-price').value = prod.price_etb;
+                    document.getElementById('pf-qty').value = prod.available_quantity;
+                    document.getElementById('pf-harvest').value = prod.harvest_info || '';
+                    document.getElementById('pf-desc').value = prod.description;
+                    document.getElementById('pf-img-url').value = prod.image_url || '';
+                    document.getElementById('pf-cancel-edit').classList.remove('hidden');
+                    switchTab('add-product');
+                };
+            });
+
+            pTable.querySelectorAll('[data-toggle-p]').forEach(b => {
+                b.onclick = async () => {
+                    const prod = myProducts.find(x => x.id === b.dataset.toggleP);
+                    const { error } = await supabase.from('products').update({ is_available: !prod.is_available }).eq('id', prod.id);
+                    if (error) showToast(error.message, 'error');
+                    else { showToast('Availability updated.'); await loadFarmerData(); }
+                };
+            });
+
+            pTable.querySelectorAll('[data-del-p]').forEach(b => {
+                b.onclick = async () => {
+                    const ok = await confirmDialog({
+                        title: 'Delete Product',
+                        message: 'Delete this product? Products referenced in existing orders cannot be deleted (pause availability instead).',
+                        confirmText: 'Delete',
+                        danger: true
+                    });
+                    if (!ok) return;
+                    const { error } = await supabase.from('products').delete().eq('id', b.dataset.delP);
+                    if (error) showToast('Cannot delete product that already has order history; pause availability instead.', 'warning');
+                    else { showToast('Product deleted.'); await loadFarmerData(); }
+                };
+            });
+
+            // Orders Tab + Overview Recent
+            const renderOrderRows = (items) => items.length ? items.map(oi => `
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+                        <div>
+                            <strong>${escapeHtml(oi.order?.order_number || '')}</strong> — ${escapeHtml(oi.product_name)} × ${escapeHtml(oi.quantity)} ${escapeHtml(oi.unit)}
+                            <div style="font-size:0.84rem;color:var(--text-muted);">
+                                Customer: ${escapeHtml(oi.order?.customer_name || '')} (${escapeHtml(oi.order?.customer_phone || '')}) • ${escapeHtml(oi.order?.kebele?.name || '')}
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:0.45rem;align-items:center;">
+                            <strong>${formatEtb(oi.line_total_etb)}</strong>
+                            ${statusBadge(oi.farmer_status)}
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.85rem;">
+                        ${oi.farmer_status === 'pending' ? `
+                            <button type="button" class="btn btn-sm btn-primary" data-fstat="accepted" data-oi="${escapeHtml(oi.id)}">Accept</button>
+                            <button type="button" class="btn btn-sm btn-danger" data-fstat="rejected" data-oi="${escapeHtml(oi.id)}">Reject</button>
+                        ` : ''}
+                        ${oi.farmer_status === 'accepted' ? `<button type="button" class="btn btn-sm btn-accent" data-fstat="preparing" data-oi="${escapeHtml(oi.id)}">Mark Preparing</button>` : ''}
+                        ${['accepted', 'preparing'].includes(oi.farmer_status) ? `<button type="button" class="btn btn-sm btn-primary" data-fstat="ready_for_pickup" data-oi="${escapeHtml(oi.id)}">Ready for Pickup</button>` : ''}
+                    </div>
+                </div>
+            `).join('') : '<div class="empty-state"><p>No incoming customer orders yet.</p></div>';
+
+            document.getElementById('farmer-recent-orders').innerHTML = renderOrderRows(myOrderItems.slice(0, 3));
+            const fullOrdersEl = document.getElementById('farmer-orders-list');
+            fullOrdersEl.innerHTML = renderOrderRows(myOrderItems);
+
+            document.querySelectorAll('[data-fstat]').forEach(btn => {
+                btn.onclick = async () => {
+                    try {
+                        await respondToFarmerOrderItem(btn.dataset.oi, btn.dataset.fstat);
+                        showToast(`Order item marked ${btn.dataset.fstat.replace(/_/g, ' ')}.`);
+                        await loadFarmerData();
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                };
+            });
+
+            // Sales Report Table
+            document.getElementById('farmer-sales-table').innerHTML = `<table class="data-table">
+                <thead><tr><th>Date</th><th>Order #</th><th>Product</th><th>Qty</th><th>Line Total</th><th>Farmer Status</th></tr></thead>
+                <tbody>
+                    ${myOrderItems.map(oi => `
+                        <tr>
+                            <td>${formatDate(oi.created_at)}</td>
+                            <td>${escapeHtml(oi.order?.order_number || '')}</td>
+                            <td>${escapeHtml(oi.product_name)}</td>
+                            <td>${escapeHtml(oi.quantity)} ${escapeHtml(oi.unit)}</td>
+                            <td>${formatEtb(oi.line_total_etb)}</td>
+                            <td>${statusBadge(oi.farmer_status)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>`;
+
+            // Settlements & Wallet Ledger
+            const [settlements, ledger] = await Promise.all([fetchMySettlements(), fetchMyWalletLedger()]);
+            document.getElementById('farmer-settlements-box').innerHTML = `
+                <div class="table-wrap" style="margin-bottom:1.25rem;">
+                    <table class="data-table">
+                        <thead><tr><th>Order #</th><th>Gross (ETB)</th><th>Platform Fee (5%)</th><th>Net Settlement</th><th>Status</th><th>Date</th></tr></thead>
+                        <tbody>
+                            ${settlements.length ? settlements.map(s => `
+                                <tr>
+                                    <td>${escapeHtml(s.order?.order_number || '')}</td>
+                                    <td>${formatEtb(s.gross_amount_etb)}</td>
+                                    <td>${formatEtb(s.platform_fee_etb)}</td>
+                                    <td><strong>${formatEtb(s.net_amount_etb)}</strong></td>
+                                    <td>${statusBadge(s.status)}</td>
+                                    <td>${formatDate(s.settled_at || s.created_at)}</td>
+                                </tr>
+                            `).join('') : '<tr><td colspan="6">No settlement records yet (generated upon delivery completion).</td></tr>'}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:0.75rem;color:var(--secondary);">Test-Mode Wallet Ledger</h3>
+                    ${ledger.length ? `<div class="table-wrap"><table class="data-table">
+                        <thead><tr><th>Type</th><th>Amount</th><th>Balance After</th><th>Description</th><th>Date</th></tr></thead>
+                        <tbody>${ledger.map(l => `
+                            <tr>
+                                <td>${statusBadge(l.entry_type)}</td>
+                                <td>${formatEtb(l.amount_etb)}</td>
+                                <td><strong>${formatEtb(l.balance_after_etb)}</strong></td>
+                                <td>${escapeHtml(l.description)}</td>
+                                <td>${formatDate(l.created_at)}</td>
+                            </tr>`).join('')}</tbody>
+                    </table></div>` : '<p style="color:var(--text-muted);">No wallet ledger transactions yet.</p>'}
+                </div>
+            `;
+        }
+
+        async function init() {
+            await initShell();
+            ctx = await requireRole(['farmer', 'admin']);
+            if (!ctx) return;
+
+            document.querySelectorAll('#farmer-nav button').forEach(b => {
+                b.addEventListener('click', () => switchTab(b.dataset.tab));
+            });
+            document.getElementById('btn-go-add-prod').onclick = () => switchTab('add-product');
+
+            const cats = await fetchCategories();
+            document.getElementById('pf-category').innerHTML = cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+
+            const resetProdForm = () => {
+                document.getElementById('prod-form-title').textContent = 'Add New Agricultural Product';
+                document.getElementById('farmer-product-form').reset();
+                document.getElementById('pf-id').value = '';
+                document.getElementById('pf-cancel-edit').classList.add('hidden');
+            };
+            document.getElementById('pf-cancel-edit').onclick = resetProdForm;
+
+            document.getElementById('farmer-product-form').onsubmit = async (e) => {
+                e.preventDefault();
+                const supabase = await getSupabase();
+                const editId = document.getElementById('pf-id').value;
+                const fileInput = document.getElementById('pf-file');
+                let imgUrl = document.getElementById('pf-img-url').value.trim();
+
+                try {
+                    if (fileInput.files?.[0]) {
+                        imgUrl = await uploadProductImage(fileInput.files[0], ctx.user.id);
+                    }
+                    const payload = {
+                        farmer_id: ctx.farmerProfile.id,
+                        category_id: document.getElementById('pf-category').value,
+                        name: document.getElementById('pf-name').value.trim(),
+                        name_om: document.getElementById('pf-name-om').value.trim() || null,
+                        name_am: document.getElementById('pf-name-am').value.trim() || null,
+                        unit: document.getElementById('pf-unit').value,
+                        price_etb: Number(document.getElementById('pf-price').value),
+                        available_quantity: Number(document.getElementById('pf-qty').value),
+                        harvest_info: document.getElementById('pf-harvest').value.trim() || null,
+                        description: document.getElementById('pf-desc').value.trim(),
+                        image_url: imgUrl || '/assets/images/products/default-produce.svg',
+                        is_available: Number(document.getElementById('pf-qty').value) > 0
+                    };
+
+                    if (editId) {
+                        const { error } = await supabase.from('products').update(payload).eq('id', editId);
+                        if (error) throw error;
+                        showToast('Product updated!');
+                    } else {
+                        const { error } = await supabase.from('products').insert(payload);
+                        if (error) throw error;
+                        showToast('Product published!');
+                    }
+                    resetProdForm();
+                    switchTab('products');
+                    await loadFarmerData();
+                } catch (err) {
+                    showToast(err.message || 'Could not save product.', 'error');
+                }
+            };
+
+            // Farmer profile form
+            document.getElementById('fp-owner').value = ctx.profile.full_name || '';
+            document.getElementById('fp-phone').value = ctx.profile.phone || '';
+            document.getElementById('fp-farm').value = ctx.farmerProfile?.farm_name || '';
+            document.getElementById('fp-loc').value = ctx.farmerProfile?.farm_location || '';
+            document.getElementById('fp-doc').value = ctx.farmerProfile?.id_document_number || '';
+            document.getElementById('fp-desc').value = ctx.farmerProfile?.description || '';
+
+            document.getElementById('farmer-profile-form').onsubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    const supabase = await getSupabase();
+                    await updateMyProfile({
+                        full_name: document.getElementById('fp-owner').value.trim(),
+                        phone: document.getElementById('fp-phone').value.trim(),
+                        preferred_language: ctx.profile.preferred_language
+                    });
+                    const { error } = await supabase.from('farmer_profiles').update({
+                        farm_name: document.getElementById('fp-farm').value.trim(),
+                        farm_location: document.getElementById('fp-loc').value.trim(),
+                        id_document_number: document.getElementById('fp-doc').value.trim() || null,
+                        description: document.getElementById('fp-desc').value.trim() || null
+                    }).eq('id', ctx.farmerProfile.id);
+                    if (error) throw error;
+                    showToast('Farmer profile updated.');
+                    await loadFarmerData();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            };
+
+            document.getElementById('btn-export-farmer-csv').onclick = () => {
+                const rows = [['Date', 'Order', 'Product', 'Qty', 'Unit', 'Total_ETB', 'Status']];
+                myOrderItems.forEach(i => rows.push([i.created_at, i.order?.order_number || '', i.product_name, i.quantity, i.unit, i.line_total_etb, i.farmer_status]));
+                const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'chiro-farmer-sales-report.csv';
+                a.click();
+            };
+
+            await loadFarmerData();
+        }
+
+        init();
+    </script>
+</body>
+</html>
