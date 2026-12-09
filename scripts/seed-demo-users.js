@@ -147,7 +147,7 @@ async function main() {
 
     await sb(`/rest/v1/delivery_profiles?user_id=eq.${deliveryUserId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ service_kebele_id: firstKebeleId, is_sample_data: true })
+        body: JSON.stringify({ service_kebele_id: firstKebeleId, verification_status: 'verified', verified_at: new Date().toISOString(), is_sample_data: true })
     });
 
     // 3. Ten Required Sample Agricultural Products

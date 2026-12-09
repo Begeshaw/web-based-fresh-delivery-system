@@ -12,6 +12,7 @@ import LoginPage from './pages/LoginPage';
 import ProductDetailsPage from './pages/ProductDetailsPage';
 import ProductsPage from './pages/ProductsPage';
 import RegisterPage from './pages/RegisterPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 
 const CustomerDashboard = lazy(() => import('./pages/CustomerDashboard'));
 const FarmerDashboard = lazy(() => import('./pages/FarmerDashboard'));
@@ -45,6 +46,7 @@ export default function App() {
                                     <Route path="/checkout" element={<CheckoutPage />} />
                                     <Route path="/login" element={<LoginPage />} />
                                     <Route path="/register" element={<RegisterPage />} />
+                                    <Route path="/reset-password" element={<ResetPasswordPage />} />
 
                                     <Route
                                         path="/customer-dashboard"

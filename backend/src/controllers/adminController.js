@@ -11,6 +11,16 @@ const verifyFarmer = asyncHandler(async (req, res) => {
     res.json(result);
 });
 
+const verifyDelivery = asyncHandler(async (req, res) => {
+    const result = await adminService.verifyDeliveryPerson(req.supabase, req.params.id, req.body.status, req.body.reason);
+    res.json(result);
+});
+
+const exportBackup = asyncHandler(async (_req, res) => {
+    const backup = await adminService.exportDatabaseBackup();
+    res.json(backup);
+});
+
 const toggleUserStatus = asyncHandler(async (req, res) => {
     const profile = await adminService.toggleUserActive(req.supabase, req.params.id, req.body.is_active);
     res.json({ profile });
@@ -44,6 +54,8 @@ const toggleKebele = asyncHandler(async (req, res) => {
 module.exports = {
     getDashboard,
     verifyFarmer,
+    verifyDelivery,
+    exportBackup,
     toggleUserStatus,
     toggleProduct,
     createCategory,

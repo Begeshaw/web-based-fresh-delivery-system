@@ -28,6 +28,7 @@ export default function FarmerDashboard() {
     const [pUnit, setPUnit] = useState('kg');
     const [pPrice, setPPrice] = useState('');
     const [pQty, setPQty] = useState('');
+    const [pHarvestDate, setPHarvestDate] = useState('');
     const [pHarvest, setPHarvest] = useState('');
     const [pDesc, setPDesc] = useState('');
     const [pImgUrl, setPImgUrl] = useState('');
@@ -90,6 +91,7 @@ export default function FarmerDashboard() {
         setPUnit('kg');
         setPPrice('');
         setPQty('');
+        setPHarvestDate('');
         setPHarvest('');
         setPDesc('');
         setPImgUrl('');
@@ -105,6 +107,7 @@ export default function FarmerDashboard() {
         setPUnit(prod.unit);
         setPPrice(String(prod.price_etb));
         setPQty(String(prod.available_quantity));
+        setPHarvestDate(prod.harvest_date || '');
         setPHarvest(prod.harvest_info || '');
         setPDesc(prod.description);
         setPImgUrl(prod.image_url || '');
@@ -131,6 +134,7 @@ export default function FarmerDashboard() {
                 unit: pUnit,
                 price_etb: Number(pPrice),
                 available_quantity: Number(pQty),
+                harvest_date: pHarvestDate || null,
                 harvest_info: pHarvest.trim() || null,
                 description: pDesc.trim(),
                 image_url: finalImg || '/assets/images/products/default-produce.svg',
@@ -389,8 +393,9 @@ export default function FarmerDashboard() {
                                 </div>
                                 <div className="form-row">
                                     <div className="form-group"><label>Available Quantity *</label><input type="number" className="form-control" value={pQty} onChange={(e) => setPQty(e.target.value)} min="0" step="0.5" required /></div>
-                                    <div className="form-group"><label>Harvest Information</label><input type="text" className="form-control" value={pHarvest} onChange={(e) => setPHarvest(e.target.value)} placeholder="e.g., Harvested this morning" /></div>
+                                    <div className="form-group"><label>Harvest Date (FR-04)</label><input type="date" className="form-control" value={pHarvestDate} onChange={(e) => setPHarvestDate(e.target.value)} /></div>
                                 </div>
+                                <div className="form-group"><label>Harvest Information</label><input type="text" className="form-control" value={pHarvest} onChange={(e) => setPHarvest(e.target.value)} placeholder="e.g., Harvested this morning" /></div>
                                 <div className="form-group"><label>Product Description *</label><textarea className="form-control" rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} required /></div>
                                 <div className="form-row">
                                     <div className="form-group"><label>Upload Product Photo (JPG/PNG/WebP)</label><input type="file" className="form-control" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPFile(e.target.files?.[0] || null)} /></div>

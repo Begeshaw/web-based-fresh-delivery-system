@@ -102,6 +102,7 @@ export default function DeliveryDashboard() {
         }
     };
 
+    const isDeliveryVerified = deliveryProfile?.verification_status === 'verified';
     const active = mine.filter(d => !['Delivered', 'Failed Delivery'].includes(d.status));
     const history = mine.filter(d => ['Delivered', 'Failed Delivery'].includes(d.status));
     const totalEarned = settlements.filter(s => s.status === 'settled_test').reduce((s, r) => s + Number(r.net_amount_etb), 0);
@@ -139,13 +140,13 @@ export default function DeliveryDashboard() {
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.85rem' }}>
                     {isPool ? (
-                        <button type="button" className="btn btn-sm btn-primary" onClick={() => handleStatusChange(a.id, 'Accepted')}>
+                        <button type="button" className="btn btn-sm btn-primary" disabled={!isDeliveryVerified} onClick={() => handleStatusChange(a.id, 'Accepted')}>
                             Accept Delivery
                         </button>
                     ) : (
                         <>
                             {a.status === 'Assigned' && (
-                                <button type="button" className="btn btn-sm btn-primary" onClick={() => handleStatusChange(a.id, 'Accepted')}>
+                                <button type="button" className="btn btn-sm btn-primary" disabled={!isDeliveryVerified} onClick={() => handleStatusChange(a.id, 'Accepted')}>
                                     Accept Assignment
                                 </button>
                             )}
@@ -197,6 +198,12 @@ export default function DeliveryDashboard() {
                 </aside>
 
                 <main className="dashboard-main">
+                    {deliveryProfile && !isDeliveryVerified && (
+                        <div className="alert alert-warning">
+                            <strong>Delivery Verification Status: {deliveryProfile.verification_status.toUpperCase()}</strong> —
+                            An administrator must approve your delivery account before you can accept or process deliveries (BR-01).
+                        </div>
+                    )}
                     {loading && <div className="loading-box"><div className="spinner" /></div>}
 
                     {activeTab === 'overview' && (

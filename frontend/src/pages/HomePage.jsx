@@ -18,49 +18,47 @@ export default function HomePage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        let active = true;
-        async function load() {
-            try {
-                const [catRes, prodRes] = await Promise.all([
-                    apiRequest('/api/categories'),
-                    apiRequest('/api/products?limit=8')
-                ]);
-                if (!active) return;
-                const cats = catRes.categories || [];
-                const prods = prodRes.products || [];
-                setCategories(cats);
-                setProducts(prods);
-                await Promise.all([
-                    cacheCatalogItem('categories', cats),
-                    cacheCatalogItem('products', prods)
-                ]);
-            } catch (err) {
-                const [cachedCats, cachedProds] = await Promise.all([
-                    getCachedCatalogItem('categories'),
-                    getCachedCatalogItem('products')
-                ]);
-                if (active) {
-                    if (cachedCats) setCategories(cachedCats);
-                    if (cachedProds) setProducts(cachedProds);
-                    if (!cachedCats && !cachedProds) setError(err.message);
-                }
-            } finally {
-                if (active) setLoading(false);
-            }
-
-            try {
-                const { count } = await supabase
-                    .from('farmer_profiles')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('verification_status', 'verified');
-                if (active) setFarmerCount(String(count ?? 0));
-            } catch {
-                if (active) setFarmerCount('Local');
-            }
+    const load = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const [catRes, prodRes] = await Promise.all([
+                apiRequest('/api/categories'),
+                apiRequest('/api/products?limit=8')
+            ]);
+            const cats = catRes.categories || [];
+            const prods = prodRes.products || [];
+            setCategories(cats);
+            setProducts(prods);
+            await Promise.all([
+                cacheCatalogItem('categories', cats),
+                cacheCatalogItem('products', prods)
+            ]);
+        } catch (err) {
+            const [cachedCats, cachedProds] = await Promise.all([
+                getCachedCatalogItem('categories'),
+                getCachedCatalogItem('products')
+            ]);
+            if (cachedCats) setCategories(cachedCats);
+            if (cachedProds) setProducts(cachedProds);
+            if (!cachedCats && !cachedProds) setError(err.message);
+        } finally {
+            setLoading(false);
         }
+
+        try {
+            const { count } = await supabase
+                .from('farmer_profiles')
+                .select('id', { count: 'exact', head: true })
+                .eq('verification_status', 'verified');
+            setFarmerCount(String(count ?? 0));
+        } catch {
+            setFarmerCount('Local');
+        }
+    };
+
+    useEffect(() => {
         load();
-        return () => { active = false; };
     }, []);
 
     return (
@@ -132,7 +130,10 @@ export default function HomePage() {
                         {loading ? (
                             <div className="loading-box"><div className="spinner" /></div>
                         ) : error ? (
-                            <div className="alert alert-warning">{error}</div>
+                            <div className="alert alert-warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                                <span>{error}</span>
+                                <button type="button" className="btn btn-sm btn-outline" onClick={load}>↻ Retry</button>
+                            </div>
                         ) : (
                             <div className="category-grid">
                                 {categories.map(cat => (

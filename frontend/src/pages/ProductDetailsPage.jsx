@@ -18,22 +18,20 @@ export default function ProductDetailsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        let active = true;
+    const loadDetail = () => {
+        setLoading(true);
+        setError('');
         apiRequest(`/api/products/${encodeURIComponent(id)}`)
             .then(res => {
-                if (active) {
-                    setProduct(res.product);
-                    setReviews(res.reviews || []);
-                }
+                setProduct(res.product);
+                setReviews(res.reviews || []);
             })
-            .catch(err => {
-                if (active) setError(err.message);
-            })
-            .finally(() => {
-                if (active) setLoading(false);
-            });
-        return () => { active = false; };
+            .catch(err => setError(err.message))
+            .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        loadDetail();
     }, [id]);
 
     return (
@@ -48,7 +46,10 @@ export default function ProductDetailsPage() {
                     {loading ? (
                         <div className="loading-box"><div className="spinner" /></div>
                     ) : error ? (
-                        <div className="alert alert-danger">{error}</div>
+                        <div className="alert alert-danger" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span>{error}</span>
+                            <button type="button" className="btn btn-sm btn-outline" onClick={loadDetail}>↻ Retry</button>
+                        </div>
                     ) : product ? (
                         <>
                             <div className="split-layout">
@@ -76,6 +77,7 @@ export default function ProductDetailsPage() {
                                     <p style={{ marginBottom: '1rem' }}>{product.description}</p>
                                     <div className="alert alert-info" style={{ fontSize: '0.88rem' }}>
                                         <div><strong>Available Stock:</strong> {product.available_quantity} {product.unit}</div>
+                                        <div><strong>Harvest Date:</strong> {product.harvest_date || 'Recent harvest'}</div>
                                         <div><strong>Harvest Information:</strong> {product.harvest_info || 'Freshly harvested in Chiro area'}</div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '1.25rem' }}>

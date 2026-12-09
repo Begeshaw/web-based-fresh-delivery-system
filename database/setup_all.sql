@@ -86,7 +86,10 @@ CREATE TABLE IF NOT EXISTS public.delivery_profiles (
     national_id_number TEXT,
     service_kebele_id UUID REFERENCES public.kebeles(id) ON DELETE SET NULL,
     is_available BOOLEAN NOT NULL DEFAULT TRUE,
-    verification_status TEXT NOT NULL DEFAULT 'verified' CHECK (verification_status IN ('pending', 'verified', 'rejected')),
+    verification_status TEXT NOT NULL DEFAULT 'pending' CHECK (verification_status IN ('pending', 'verified', 'rejected')),
+    rejection_reason TEXT,
+    verified_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    verified_at TIMESTAMPTZ,
     total_deliveries INTEGER NOT NULL DEFAULT 0 CHECK (total_deliveries >= 0),
     is_sample_data BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -245,7 +248,7 @@ CREATE TABLE IF NOT EXISTS public.wallet_ledger (
     payment_id UUID REFERENCES public.payments(id) ON DELETE SET NULL,
     entry_type TEXT NOT NULL CHECK (entry_type IN ('credit_test', 'debit_test', 'settlement_test', 'fee_test', 'refund_test')),
     amount_etb NUMERIC(12, 2) NOT NULL CHECK (amount_etb > 0),
-    balance_after_etb NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    balance_after_etb NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (balance_after_etb >= 0),
     description TEXT NOT NULL,
     is_test_mode BOOLEAN NOT NULL DEFAULT TRUE,
     is_sample_data BOOLEAN NOT NULL DEFAULT FALSE,
@@ -440,7 +443,10 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-    SELECT public.current_delivery_id() IS NOT NULL AND EXISTS (
+    SELECT EXISTS (
+        SELECT 1 FROM public.delivery_profiles dp
+        WHERE dp.id = public.current_delivery_id() AND dp.verification_status = 'verified'
+    ) AND EXISTS (
         SELECT 1
         FROM public.orders o
         JOIN public.delivery_assignments da ON da.order_id = o.id
@@ -530,12 +536,73 @@ BEGIN
             v_vehicle_type,
             NULLIF(trim(NEW.raw_user_meta_data ->> 'plate_number'), ''),
             NULLIF(trim(NEW.raw_user_meta_data ->> 'national_id_number'), ''),
-            'verified'
+            'pending'
         )
         ON CONFLICT (user_id) DO NOTHING;
     END IF;
 
     RETURN NEW;
+END;
+$$;
+
+-- 2B. WALLET BALANCE HELPER, IMMUTABILITY TRIGGER (BR-08) & TEST-MODE TOP-UP
+CREATE OR REPLACE FUNCTION public.get_wallet_balance(p_user_id UUID)
+RETURNS NUMERIC(12, 2)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT COALESCE(
+        SUM(CASE WHEN entry_type IN ('credit_test', 'settlement_test', 'refund_test') THEN amount_etb ELSE -amount_etb END),
+        0.00
+    )::NUMERIC(12, 2)
+    FROM public.wallet_ledger
+    WHERE user_id = p_user_id;
+$$;
+
+CREATE OR REPLACE FUNCTION public.prevent_wallet_ledger_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RAISE EXCEPTION 'Wallet ledger entries are immutable (BR-08); record a new correction entry instead.';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_wallet_ledger_immutable ON public.wallet_ledger;
+CREATE TRIGGER trg_wallet_ledger_immutable
+    BEFORE UPDATE OR DELETE ON public.wallet_ledger
+    FOR EACH ROW EXECUTE FUNCTION public.prevent_wallet_ledger_mutation();
+
+CREATE OR REPLACE FUNCTION public.credit_test_wallet(
+    p_amount NUMERIC,
+    p_description TEXT DEFAULT 'Test-mode wallet credit'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_user_id UUID := auth.uid();
+    v_prev_bal NUMERIC(12, 2);
+    v_new_bal NUMERIC(12, 2);
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication required.';
+    END IF;
+    IF p_amount IS NULL OR p_amount <= 0 OR p_amount > 50000 THEN
+        RAISE EXCEPTION 'Test credit amount must be between 1 and 50,000 ETB.';
+    END IF;
+
+    v_prev_bal := public.get_wallet_balance(v_user_id);
+    v_new_bal := v_prev_bal + ROUND(p_amount, 2);
+
+    INSERT INTO public.wallet_ledger (user_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
+    VALUES (v_user_id, 'credit_test', ROUND(p_amount, 2), v_new_bal, COALESCE(NULLIF(trim(p_description), ''), 'Test-mode wallet credit'), TRUE);
+
+    RETURN jsonb_build_object('balance_etb', v_new_bal, 'credited_etb', ROUND(p_amount, 2), 'is_test_mode', TRUE);
 END;
 $$;
 
@@ -652,9 +719,20 @@ BEGIN
     END LOOP;
 
     v_total := v_subtotal + v_kebele.delivery_fee;
+
+    IF p_payment_method = 'wallet_test' THEN
+        IF public.get_wallet_balance(v_user_id) < v_total THEN
+            RAISE EXCEPTION 'Insufficient test wallet balance (BR-08). Current balance: % ETB, required: % ETB.', public.get_wallet_balance(v_user_id), v_total;
+        END IF;
+    END IF;
+
     v_order_number := 'CHR-' || to_char(NOW(), 'YYYYMMDD') || '-' || upper(substr(replace(gen_random_uuid()::TEXT, '-', ''), 1, 6));
     v_tx_ref := 'TX-' || v_order_number || '-' || floor(extract(epoch FROM NOW()))::TEXT;
-    v_payment_status := CASE WHEN p_payment_method = 'cash_on_delivery' THEN 'cod_pending' ELSE 'pending' END;
+    v_payment_status := CASE
+        WHEN p_payment_method = 'cash_on_delivery' THEN 'cod_pending'
+        WHEN p_payment_method = 'wallet_test' THEN 'paid_test'
+        ELSE 'pending'
+    END;
 
     INSERT INTO public.orders (
         order_number, customer_id, kebele_id, customer_name, customer_phone,
@@ -703,13 +781,28 @@ BEGIN
 
     -- Create initial payment record
     INSERT INTO public.payments (
-        order_id, customer_id, payment_method, tx_ref, amount_etb, status, is_test_mode
+        order_id, customer_id, payment_method, tx_ref, amount_etb, status, is_test_mode, verified_at
     )
     VALUES (
         v_order_id, v_user_id, p_payment_method, v_tx_ref, v_total,
-        CASE WHEN p_payment_method = 'cash_on_delivery' THEN 'cod_pending' ELSE 'initiated' END,
-        TRUE
+        CASE
+            WHEN p_payment_method = 'cash_on_delivery' THEN 'cod_pending'
+            WHEN p_payment_method = 'wallet_test' THEN 'success_test'
+            ELSE 'initiated'
+        END,
+        TRUE,
+        CASE WHEN p_payment_method = 'wallet_test' THEN NOW() ELSE NULL END
     );
+
+    -- Deduct test wallet atomically when paying via wallet_test (BR-08: balance >= 0)
+    IF p_payment_method = 'wallet_test' THEN
+        INSERT INTO public.wallet_ledger (user_id, order_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
+        VALUES (
+            v_user_id, v_order_id, 'debit_test', v_total,
+            public.get_wallet_balance(v_user_id) - v_total,
+            'Test wallet payment for order ' || v_order_number, TRUE
+        );
+    END IF;
 
     -- Clear customer's active cart
     DELETE FROM public.cart_items
@@ -775,8 +868,15 @@ BEGIN
         RAISE EXCEPTION 'Not authorized to cancel this order.';
     END IF;
 
-    IF v_order.order_status NOT IN ('pending', 'accepted') THEN
-        RAISE EXCEPTION 'Order cannot be cancelled once preparation or delivery has started (status: %).', v_order.order_status;
+    IF v_order.order_status NOT IN ('pending', 'accepted', 'preparing', 'ready_for_pickup') THEN
+        RAISE EXCEPTION 'Order cannot be cancelled after pickup or completion (status: %).', v_order.order_status;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.delivery_assignments da
+        WHERE da.order_id = p_order_id AND da.status IN ('Picked Up', 'Out for Delivery', 'Delivered')
+    ) THEN
+        RAISE EXCEPTION 'Order cannot be cancelled after pickup (BR-06).';
     END IF;
 
     -- Restore inventory
@@ -786,6 +886,16 @@ BEGIN
             is_available = TRUE
         WHERE id = v_oi.product_id;
     END LOOP;
+
+    -- Refund paid test-mode orders to customer test wallet (BR-06)
+    IF v_order.payment_status = 'paid_test' AND v_order.total_etb > 0 THEN
+        INSERT INTO public.wallet_ledger (user_id, order_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
+        VALUES (
+            v_order.customer_id, p_order_id, 'refund_test', v_order.total_etb,
+            public.get_wallet_balance(v_order.customer_id) + v_order.total_etb,
+            'Test wallet refund for cancelled order ' || v_order.order_number, TRUE
+        );
+    END IF;
 
     UPDATE public.orders
     SET order_status = 'cancelled',
@@ -939,6 +1049,23 @@ BEGIN
 
     SELECT * INTO v_order FROM public.orders WHERE id = v_da.order_id FOR UPDATE;
 
+    -- BR-01: Only approved delivery persons may claim or process deliveries
+    IF NOT v_is_admin THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM public.delivery_profiles dp
+            WHERE dp.id = v_delivery_id AND dp.verification_status = 'verified'
+        ) THEN
+            RAISE EXCEPTION 'Your delivery account must be verified by an administrator before accepting or updating deliveries (BR-01).';
+        END IF;
+    END IF;
+
+    -- BR-07: Online and wallet payments must succeed before pickup; cash is collected at delivery
+    IF p_new_status IN ('Picked Up', 'Out for Delivery') THEN
+        IF v_order.payment_method <> 'cash_on_delivery' AND v_order.payment_status <> 'paid_test' THEN
+            RAISE EXCEPTION 'Online or wallet payment must succeed before pickup (BR-07).';
+        END IF;
+    END IF;
+
     -- Claiming an open assignment
     IF v_da.delivery_person_id IS NULL THEN
         IF v_delivery_id IS NULL AND NOT v_is_admin THEN
@@ -1062,15 +1189,20 @@ SET search_path = public
 AS $$
 DECLARE
     v_delivery_user_id UUID;
+    v_delivery_status TEXT;
     v_order_id UUID;
 BEGIN
     IF NOT public.is_admin() THEN
         RAISE EXCEPTION 'Administrator privileges required.';
     END IF;
 
-    SELECT user_id INTO v_delivery_user_id FROM public.delivery_profiles WHERE id = p_delivery_person_id;
+    SELECT user_id, verification_status INTO v_delivery_user_id, v_delivery_status
+    FROM public.delivery_profiles WHERE id = p_delivery_person_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Delivery personnel profile not found.';
+    END IF;
+    IF v_delivery_status <> 'verified' THEN
+        RAISE EXCEPTION 'Delivery person must be verified/approved before receiving assignments (BR-01).';
     END IF;
 
     UPDATE public.delivery_assignments
@@ -1144,16 +1276,20 @@ BEGIN
     IF p_status = 'success_test' THEN
         UPDATE public.orders SET payment_status = 'paid_test' WHERE id = v_order.id;
 
-        SELECT COALESCE(SUM(CASE WHEN entry_type IN ('credit_test','settlement_test','refund_test') THEN amount_etb ELSE -amount_etb END), 0)
-        INTO v_prev_bal
-        FROM public.wallet_ledger
-        WHERE user_id = v_payment.customer_id;
+        v_prev_bal := public.get_wallet_balance(v_payment.customer_id);
+
+        INSERT INTO public.wallet_ledger (user_id, order_id, payment_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
+        VALUES (
+            v_payment.customer_id, v_order.id, v_payment.id, 'credit_test', v_payment.amount_etb,
+            v_prev_bal + v_payment.amount_etb,
+            'Sandbox payment funded (' || v_payment.payment_method || ') for ' || v_order.order_number, TRUE
+        );
 
         INSERT INTO public.wallet_ledger (user_id, order_id, payment_id, entry_type, amount_etb, balance_after_etb, description, is_test_mode)
         VALUES (
             v_payment.customer_id, v_order.id, v_payment.id, 'debit_test', v_payment.amount_etb,
-            v_prev_bal - v_payment.amount_etb,
-            'Sandbox test payment (' || v_payment.payment_method || ') for ' || v_order.order_number, TRUE
+            v_prev_bal,
+            'Sandbox test payment applied (' || v_payment.payment_method || ') for ' || v_order.order_number, TRUE
         );
 
         INSERT INTO public.notifications (user_id, title, message, type, reference_id)
@@ -1225,6 +1361,57 @@ BEGIN
     );
 
     RETURN jsonb_build_object('farmer_profile_id', v_fp.id, 'verification_status', v_fp.verification_status);
+END;
+$$;
+
+-- 9B. ADMIN DELIVERY VERIFICATION (FR-03 & BR-01)
+CREATE OR REPLACE FUNCTION public.admin_verify_delivery(
+    p_delivery_profile_id UUID,
+    p_status TEXT,
+    p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_dp RECORD;
+BEGIN
+    IF NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Administrator privileges required.';
+    END IF;
+
+    IF p_status NOT IN ('verified', 'rejected', 'pending') THEN
+        RAISE EXCEPTION 'Invalid verification status.';
+    END IF;
+
+    UPDATE public.delivery_profiles
+    SET verification_status = p_status,
+        rejection_reason = CASE WHEN p_status = 'rejected' THEN NULLIF(trim(p_reason), '') ELSE NULL END,
+        verified_by = CASE WHEN p_status = 'verified' THEN auth.uid() ELSE verified_by END,
+        verified_at = CASE WHEN p_status = 'verified' THEN NOW() ELSE NULL END
+    WHERE id = p_delivery_profile_id
+    RETURNING * INTO v_dp;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Delivery profile not found.';
+    END IF;
+
+    INSERT INTO public.notifications (user_id, title, message, type, reference_id)
+    VALUES (
+        v_dp.user_id,
+        'Delivery Account Verification: ' || upper(p_status),
+        CASE
+            WHEN p_status = 'verified' THEN 'Your delivery account has been approved! You can now accept and deliver Chiro City orders.'
+            WHEN p_status = 'rejected' THEN 'Your delivery account verification was rejected: ' || COALESCE(p_reason, 'Contact administrator.')
+            ELSE 'Your delivery account verification status is pending review.'
+        END,
+        'verification',
+        v_dp.id
+    );
+
+    RETURN jsonb_build_object('delivery_profile_id', v_dp.id, 'verification_status', v_dp.verification_status);
 END;
 $$;
 
@@ -1592,6 +1779,15 @@ GRANT EXECUTE ON FUNCTION public.admin_assign_delivery(UUID, UUID) TO authentica
 
 REVOKE ALL ON FUNCTION public.admin_verify_farmer(UUID, TEXT, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_verify_farmer(UUID, TEXT, TEXT) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.admin_verify_delivery(UUID, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_verify_delivery(UUID, TEXT, TEXT) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.credit_test_wallet(NUMERIC, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.credit_test_wallet(NUMERIC, TEXT) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.get_wallet_balance(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_wallet_balance(UUID) TO authenticated, service_role;
 
 REVOKE ALL ON FUNCTION public.admin_get_dashboard_stats() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_get_dashboard_stats() TO authenticated, service_role;

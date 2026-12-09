@@ -22,8 +22,10 @@ export default function CustomerDashboard() {
     const [orders, setOrders] = useState([]);
     const [products, setProducts] = useState([]);
     const [kebeles, setKebeles] = useState([]);
+    const [wallet, setWallet] = useState({ balance_etb: 0, entries: [] });
     const [prodSearch, setProdSearch] = useState('');
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [sandboxData, setSandboxData] = useState(null);
 
     // Profile form state
@@ -35,21 +37,38 @@ export default function CustomerDashboard() {
 
     const loadAll = useCallback(async () => {
         setLoading(true);
+        setLoadError('');
         try {
-            const [ordRes, prodRes, kebRes] = await Promise.all([
+            const [ordRes, prodRes, kebRes, walRes] = await Promise.all([
                 apiRequest('/api/orders'),
                 apiRequest('/api/products'),
-                apiRequest('/api/kebeles')
+                apiRequest('/api/kebeles'),
+                apiRequest('/api/payments/wallet').catch(() => ({ balance_etb: 0, entries: [] }))
             ]);
             setOrders(ordRes.orders || []);
             setProducts(prodRes.products || []);
             setKebeles(kebRes.kebeles || []);
+            setWallet({ balance_etb: walRes.balance_etb ?? 0, entries: walRes.entries || [] });
         } catch (err) {
+            setLoadError(err.message);
             showToast(err.message, 'error');
         } finally {
             setLoading(false);
         }
     }, [showToast]);
+
+    const handleTopUpTestWallet = async () => {
+        try {
+            await apiRequest('/api/payments/wallet/credit-test', {
+                method: 'POST',
+                body: JSON.stringify({ amount: 500, description: 'Sandbox test wallet top-up' })
+            });
+            showToast('Added 500.00 ETB (Test Mode) to wallet.');
+            await loadAll();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
 
     useEffect(() => {
         loadAll();
@@ -190,6 +209,12 @@ export default function CustomerDashboard() {
                     {loading && (
                         <div className="loading-box"><div className="spinner" /></div>
                     )}
+                    {loadError && (
+                        <div className="alert alert-danger" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span>{loadError}</span>
+                            <button type="button" className="btn btn-sm btn-outline" onClick={loadAll}>↻ Retry</button>
+                        </div>
+                    )}
 
                     {activeTab === 'overview' && (
                         <section className="tab-panel active">
@@ -201,7 +226,35 @@ export default function CustomerDashboard() {
                                 <div className="kpi-card"><span>Total Orders</span><strong>{orders.length}</strong></div>
                                 <div className="kpi-card accent"><span>Active Orders</span><strong>{activeCount}</strong></div>
                                 <div className="kpi-card"><span>Delivered Orders</span><strong>{completedCount}</strong></div>
-                                <div className="kpi-card"><span>Total Spend</span><strong>{formatEtb(totalSpent)}</strong></div>
+                                <div className="kpi-card accent"><span>Test Wallet Balance</span><strong>{formatEtb(wallet.balance_etb)}</strong></div>
+                            </div>
+
+                            <div className="card" style={{ marginBottom: '1.25rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                                    <div>
+                                        <h3 style={{ color: 'var(--secondary)' }}>Internal Test Wallet (FR-09 / BR-06 / BR-08)</h3>
+                                        <small style={{ color: 'var(--text-muted)' }}>Paid cancelled orders refund here automatically. Balance never goes negative.</small>
+                                    </div>
+                                    <button type="button" className="btn btn-sm btn-accent" onClick={handleTopUpTestWallet}>+500 ETB Test Credit</button>
+                                </div>
+                                {wallet.entries.length > 0 && (
+                                    <div className="table-wrap">
+                                        <table className="data-table">
+                                            <thead><tr><th>Type</th><th>Amount</th><th>Balance After</th><th>Description</th><th>Date</th></tr></thead>
+                                            <tbody>
+                                                {wallet.entries.slice(0, 5).map(w => (
+                                                    <tr key={w.id}>
+                                                        <td><StatusBadge status={w.entry_type} /></td>
+                                                        <td>{formatEtb(w.amount_etb)}</td>
+                                                        <td><strong>{formatEtb(w.balance_after_etb)}</strong></td>
+                                                        <td>{w.description}</td>
+                                                        <td>{formatDate(w.created_at)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
                             </div>
 
                             {queuedOrders.length > 0 && (

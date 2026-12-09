@@ -10,7 +10,7 @@ async function registerUser(payload) {
     } = payload;
 
     if (!isValidEmail(email)) throw new AppError('Please enter a valid email address.', 400);
-    if (!password || password.length < 6) throw new AppError('Password must be at least 6 characters.', 400);
+    if (!password || password.length < 8) throw new AppError('Password must be at least 8 characters (NFR-03).', 400);
     if (!fullName || fullName.trim().length < 2) throw new AppError('Full name is required.', 400);
     if (!isValidEthiopianPhone(phone)) throw new AppError('Please enter a valid Ethiopian phone number (+2519... or 09...).', 400);
     if (!['customer', 'farmer', 'delivery'].includes(role)) {
@@ -96,4 +96,13 @@ async function updateProfile(userSupabase, userId, updates) {
     return data;
 }
 
-module.exports = { registerUser, loginUser, updateProfile };
+async function requestPasswordReset(email, redirectTo) {
+    if (!isValidEmail(email)) throw new AppError('Please enter a valid email address.', 400);
+    const { error } = await supabaseAnon.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: redirectTo || undefined
+    });
+    if (error) throw new AppError(error.message, 400);
+    return { sent: true, message: 'Password reset instructions have been sent if the email is registered.' };
+}
+
+module.exports = { registerUser, loginUser, updateProfile, requestPasswordReset };

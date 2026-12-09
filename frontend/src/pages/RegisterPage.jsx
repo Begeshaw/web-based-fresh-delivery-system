@@ -41,6 +41,10 @@ export default function RegisterPage() {
             setError('Please enter a valid Ethiopian phone number (+2519... or 09...).');
             return;
         }
+        if (!password || password.length < 8) {
+            setError('Password must be at least 8 characters (NFR-03).');
+            return;
+        }
         if (role === 'farmer' && farmName.trim().length < 2) {
             setError('Farm / Cooperative name is required.');
             return;
@@ -118,7 +122,8 @@ export default function RegisterPage() {
                             </div>
                             <div className="form-group">
                                 <label>{t('lbl_password', 'Password')}</label>
-                                <input type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+                                <input type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+                                <span className="form-hint">Minimum 8 characters</span>
                             </div>
                         </div>
 

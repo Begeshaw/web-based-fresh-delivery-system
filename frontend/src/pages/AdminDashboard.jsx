@@ -68,6 +68,33 @@ export default function AdminDashboard() {
         }
     };
 
+    const verifyDelivery = async (deliveryId, status) => {
+        try {
+            await apiRequest(`/api/admin/delivery-personnel/${encodeURIComponent(deliveryId)}/verify`, {
+                method: 'PATCH',
+                body: JSON.stringify({ status, reason: status === 'rejected' ? 'Account suspended or rejected by admin' : null })
+            });
+            showToast(`Delivery account ${status}.`);
+            await loadAll();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const handleExportBackup = async () => {
+        try {
+            const backup = await apiRequest('/api/admin/export-backup');
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `chirofreshdelivery-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            showToast('Database backup exported (NFR-10).');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
     const toggleUser = async (userId, currentActive) => {
         try {
             await apiRequest(`/api/admin/users/${encodeURIComponent(userId)}/status`, {
@@ -167,7 +194,7 @@ export default function AdminDashboard() {
     const tabs = [
         ['overview', '📊 Overview'],
         ['users', '👥 Manage Users'],
-        ['verify-farmers', '✅ Verify Farmers'],
+        ['verify-farmers', '✅ Verify Farmers & Delivery'],
         ['products', '🥬 Manage Products'],
         ['categories', '🏷 Categories'],
         ['orders', '📦 Manage Orders'],
@@ -267,8 +294,9 @@ export default function AdminDashboard() {
 
                             {activeTab === 'verify-farmers' && (
                                 <section className="tab-panel active">
-                                    <div className="dashboard-header"><h1>Verify Farmer Applications</h1></div>
-                                    <div className="table-wrap">
+                                    <div className="dashboard-header"><h1>Approve, Reject or Suspend Farmer &amp; Delivery Accounts (FR-03)</h1></div>
+                                    <h3 style={{ marginBottom: '0.65rem', color: 'var(--secondary)' }}>Farmer Accounts</h3>
+                                    <div className="table-wrap" style={{ marginBottom: '1.5rem' }}>
                                         <table className="data-table">
                                             <thead><tr><th>Farm Name</th><th>Owner</th><th>Location</th><th>ID Doc</th><th>Status</th><th>Actions</th></tr></thead>
                                             <tbody>
@@ -280,8 +308,29 @@ export default function AdminDashboard() {
                                                         <td>{f.id_document_number || '—'}</td>
                                                         <td><StatusBadge status={f.verification_status} /></td>
                                                         <td style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                                                            <button type="button" className="btn btn-sm btn-primary" onClick={() => verifyFarmer(f.id, 'verified')}>Verify</button>
-                                                            <button type="button" className="btn btn-sm btn-danger" onClick={() => verifyFarmer(f.id, 'rejected')}>Reject</button>
+                                                            <button type="button" className="btn btn-sm btn-primary" onClick={() => verifyFarmer(f.id, 'verified')}>Approve</button>
+                                                            <button type="button" className="btn btn-sm btn-danger" onClick={() => verifyFarmer(f.id, 'rejected')}>Reject / Suspend</button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <h3 style={{ marginBottom: '0.65rem', color: 'var(--secondary)' }}>Delivery Personnel Accounts</h3>
+                                    <div className="table-wrap">
+                                        <table className="data-table">
+                                            <thead><tr><th>Name</th><th>Vehicle</th><th>Plate</th><th>Deliveries</th><th>Status</th><th>Actions</th></tr></thead>
+                                            <tbody>
+                                                {data.deliveryPeople.map(d => (
+                                                    <tr key={d.id}>
+                                                        <td><strong>{d.user?.full_name || ''}</strong><br /><small>{d.user?.email || d.user?.phone || ''}</small></td>
+                                                        <td>{d.vehicle_type}</td>
+                                                        <td>{d.plate_number || '—'}</td>
+                                                        <td>{d.total_deliveries}</td>
+                                                        <td><StatusBadge status={d.verification_status} /></td>
+                                                        <td style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                                            <button type="button" className="btn btn-sm btn-primary" onClick={() => verifyDelivery(d.id, 'verified')}>Approve</button>
+                                                            <button type="button" className="btn btn-sm btn-danger" onClick={() => verifyDelivery(d.id, 'rejected')}>Reject / Suspend</button>
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -483,6 +532,9 @@ export default function AdminDashboard() {
                                             </button>
                                             <button type="button" className="btn btn-sm btn-outline" onClick={() => downloadCsv('chiro-admin-farmers-report.csv', [['FarmName', 'Owner', 'Location', 'VerificationStatus', 'PublishedProducts'], ...data.farmers.map(f => [f.farm_name, f.user?.full_name || '', f.farm_location, f.verification_status, data.products.filter(p => p.farmer_id === f.id).length])])}>
                                                 ⬇ Farmers CSV
+                                            </button>
+                                            <button type="button" className="btn btn-sm btn-accent" onClick={handleExportBackup}>
+                                                💾 Export DB Backup (JSON)
                                             </button>
                                         </div>
                                     </div>

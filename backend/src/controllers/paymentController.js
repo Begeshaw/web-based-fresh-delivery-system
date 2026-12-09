@@ -19,8 +19,13 @@ const webhookChapa = asyncHandler(async (req, res) => {
 });
 
 const getWallet = asyncHandler(async (req, res) => {
-    const entries = await paymentService.getMyWalletLedger(req.supabase, req.user.id);
-    res.json({ entries });
+    const data = await paymentService.getMyWalletLedger(req.supabase, req.user.id);
+    res.json(data);
 });
 
-module.exports = { initChapa, verifyChapa, webhookChapa, getWallet };
+const creditTestWallet = asyncHandler(async (req, res) => {
+    const result = await paymentService.creditTestWallet(req.supabase, req.body.amount, req.body.description);
+    res.status(201).json(result);
+});
+
+module.exports = { initChapa, verifyChapa, webhookChapa, getWallet, creditTestWallet };

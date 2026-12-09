@@ -10,11 +10,11 @@ async function getFullAdminDashboard(userSupabase) {
         userSupabase.rpc('admin_get_dashboard_stats'),
         supabaseAdmin.from('profiles').select('*').order('created_at', { ascending: false }),
         supabaseAdmin.from('farmer_profiles').select('*, user:profiles!farmer_profiles_user_id_fkey(full_name, email, phone)').order('created_at', { ascending: false }),
-        supabaseAdmin.from('delivery_profiles').select('*, user:profiles(full_name, phone)').order('created_at', { ascending: false }),
+        supabaseAdmin.from('delivery_profiles').select('*, user:profiles!delivery_profiles_user_id_fkey(full_name, email, phone)').order('created_at', { ascending: false }),
         supabaseAdmin.from('products').select('*, category:categories(name), farmer:farmer_profiles(farm_name)').order('created_at', { ascending: false }),
         supabaseAdmin.from('categories').select('*').order('sort_order', { ascending: true }),
         supabaseAdmin.from('orders').select('*, kebele:kebeles(name)').order('created_at', { ascending: false }),
-        supabaseAdmin.from('delivery_assignments').select('*, order:orders(order_number, customer_name, kebele:kebeles(name)), delivery_person:delivery_profiles(id, user:profiles(full_name))').order('created_at', { ascending: false }),
+        supabaseAdmin.from('delivery_assignments').select('*, order:orders(order_number, customer_name, kebele:kebeles(name)), delivery_person:delivery_profiles(id, user:profiles!delivery_profiles_user_id_fkey(full_name))').order('created_at', { ascending: false }),
         supabaseAdmin.from('payments').select('*, order:orders(order_number)').order('created_at', { ascending: false }),
         supabaseAdmin.from('wallet_ledger').select('*, user:profiles(full_name), order:orders(order_number)').order('created_at', { ascending: false }),
         supabaseAdmin.from('reviews').select('*, customer:profiles(full_name), product:products(name), farmer:farmer_profiles(farm_name)').order('created_at', { ascending: false }),
@@ -51,6 +51,45 @@ async function verifyFarmer(userSupabase, farmerProfileId, status, reason = null
     });
     if (error) throw new AppError(error.message, 400);
     return data;
+}
+
+async function verifyDeliveryPerson(userSupabase, deliveryProfileId, status, reason = null) {
+    const { data, error } = await userSupabase.rpc('admin_verify_delivery', {
+        p_delivery_profile_id: deliveryProfileId,
+        p_status: status,
+        p_reason: reason
+    });
+    if (!error) return data;
+    // Fallback if database/chapter2_updates.sql has not been applied yet
+    if (error.code === '42883' || error.message?.includes('admin_verify_delivery')) {
+        const { data: updated, error: upErr } = await supabaseAdmin
+            .from('delivery_profiles')
+            .update({ verification_status: status })
+            .eq('id', deliveryProfileId)
+            .select('*')
+            .single();
+        if (upErr) throw new AppError(upErr.message, 400);
+        return { delivery_profile_id: updated.id, verification_status: updated.verification_status };
+    }
+    throw new AppError(error.message, 400);
+}
+
+async function exportDatabaseBackup() {
+    const tables = [
+        'roles', 'kebeles', 'profiles', 'farmer_profiles', 'delivery_profiles',
+        'categories', 'products', 'orders', 'order_items', 'delivery_assignments',
+        'payments', 'wallet_ledger', 'reviews', 'settlements', 'system_settings'
+    ];
+    const snapshot = {};
+    await Promise.all(tables.map(async (tbl) => {
+        const { data } = await supabaseAdmin.from(tbl).select('*');
+        snapshot[tbl] = data || [];
+    }));
+    return {
+        exported_at: new Date().toISOString(),
+        project: 'chirofreshdelivery',
+        tables: snapshot
+    };
 }
 
 async function toggleUserActive(userSupabase, targetUserId, isActive) {
@@ -133,6 +172,8 @@ async function toggleKebele(userSupabase, kebeleId, isActive) {
 module.exports = {
     getFullAdminDashboard,
     verifyFarmer,
+    verifyDeliveryPerson,
+    exportDatabaseBackup,
     toggleUserActive,
     toggleProductAvailability,
     createCategory,

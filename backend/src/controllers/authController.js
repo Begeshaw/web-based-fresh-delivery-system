@@ -25,4 +25,9 @@ const updateProfile = asyncHandler(async (req, res) => {
     res.json({ profile: updated });
 });
 
-module.exports = { register, login, me, updateProfile };
+const forgotPassword = asyncHandler(async (req, res) => {
+    const result = await authService.requestPasswordReset(req.body.email, req.body.redirect_to);
+    res.json(result);
+});
+
+module.exports = { register, login, me, updateProfile, forgotPassword };

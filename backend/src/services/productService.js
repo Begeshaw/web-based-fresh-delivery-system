@@ -91,6 +91,7 @@ async function createProduct(userSupabase, farmerProfile, payload) {
             price_etb: price,
             available_quantity: qty,
             harvest_info: payload.harvest_info?.trim() || null,
+            harvest_date: payload.harvest_date || null,
             is_available: qty > 0
         })
         .select('*')
@@ -102,7 +103,7 @@ async function createProduct(userSupabase, farmerProfile, payload) {
 
 async function updateProduct(userSupabase, productId, payload) {
     const allowed = {};
-    const fields = ['category_id', 'name', 'name_om', 'name_am', 'description', 'image_url', 'unit', 'price_etb', 'available_quantity', 'harvest_info', 'is_available'];
+    const fields = ['category_id', 'name', 'name_om', 'name_am', 'description', 'image_url', 'unit', 'price_etb', 'available_quantity', 'harvest_info', 'harvest_date', 'is_available'];
     for (const f of fields) {
         if (payload[f] !== undefined) allowed[f] = payload[f];
     }

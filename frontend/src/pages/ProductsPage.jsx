@@ -26,39 +26,37 @@ export default function ProductsPage() {
         setCategoryId(searchParams.get('category') || '');
     }, [searchParams]);
 
-    useEffect(() => {
-        let active = true;
-        async function load() {
-            try {
-                const [catRes, prodRes] = await Promise.all([
-                    apiRequest('/api/categories'),
-                    apiRequest('/api/products')
-                ]);
-                if (!active) return;
-                const cats = catRes.categories || [];
-                const prods = prodRes.products || [];
-                setCategories(cats);
-                setProducts(prods);
-                await Promise.all([
-                    cacheCatalogItem('categories', cats),
-                    cacheCatalogItem('products', prods)
-                ]);
-            } catch (err) {
-                const [cachedCats, cachedProds] = await Promise.all([
-                    getCachedCatalogItem('categories'),
-                    getCachedCatalogItem('products')
-                ]);
-                if (active) {
-                    if (cachedCats) setCategories(cachedCats);
-                    if (cachedProds) setProducts(cachedProds);
-                    if (!cachedCats && !cachedProds) setError(err.message);
-                }
-            } finally {
-                if (active) setLoading(false);
-            }
+    const load = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const [catRes, prodRes] = await Promise.all([
+                apiRequest('/api/categories'),
+                apiRequest('/api/products')
+            ]);
+            const cats = catRes.categories || [];
+            const prods = prodRes.products || [];
+            setCategories(cats);
+            setProducts(prods);
+            await Promise.all([
+                cacheCatalogItem('categories', cats),
+                cacheCatalogItem('products', prods)
+            ]);
+        } catch (err) {
+            const [cachedCats, cachedProds] = await Promise.all([
+                getCachedCatalogItem('categories'),
+                getCachedCatalogItem('products')
+            ]);
+            if (cachedCats) setCategories(cachedCats);
+            if (cachedProds) setProducts(cachedProds);
+            if (!cachedCats && !cachedProds) setError(err.message);
+        } finally {
+            setLoading(false);
         }
+    };
+
+    useEffect(() => {
         load();
-        return () => { active = false; };
     }, []);
 
     const filtered = useMemo(() => {
@@ -119,7 +117,10 @@ export default function ProductsPage() {
                     {loading ? (
                         <div className="loading-box"><div className="spinner" /></div>
                     ) : error ? (
-                        <div className="alert alert-danger">{error}</div>
+                        <div className="alert alert-danger" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                            <span>{error}</span>
+                            <button type="button" className="btn btn-sm btn-outline" onClick={load}>↻ Retry</button>
+                        </div>
                     ) : !filtered.length ? (
                         <div className="empty-state">
                             <div className="empty-icon">🥬</div>

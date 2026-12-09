@@ -53,7 +53,7 @@ async function listCustomerOrders(userSupabase, userId) {
         *,
         kebele:kebeles(name, name_om, name_am, estimated_minutes),
         order_items(*, farmer:farmer_profiles(farm_name)),
-        delivery_assignment:delivery_assignments(*, delivery_person:delivery_profiles(vehicle_type, user:profiles(full_name, phone))),
+        delivery_assignment:delivery_assignments(*, delivery_person:delivery_profiles(vehicle_type, user:profiles!delivery_profiles_user_id_fkey(full_name, phone))),
         payments(*)
     `;
 

@@ -27,6 +27,7 @@ export default function CheckoutPage() {
     const [instructions, setInstructions] = useState('');
     const [paymentMethod, setPaymentMethod] = useState('cash_on_delivery');
     const [statusBanner, setStatusBanner] = useState(null);
+    const [walletBalance, setWalletBalance] = useState(0);
     const [submitting, setSubmitting] = useState(false);
     const [sandboxData, setSandboxData] = useState(null);
 
@@ -36,6 +37,7 @@ export default function CheckoutPage() {
             setPhone(prev => prev || profile.phone || '');
             setAddress(prev => prev || profile.address_detail || '');
             setKebeleId(prev => prev || profile.kebele_id || '');
+            apiRequest('/api/payments/wallet').then(w => setWalletBalance(w.balance_etb ?? 0)).catch(() => {});
         }
     }, [profile]);
 
@@ -153,6 +155,7 @@ export default function CheckoutPage() {
             showToast(`Order ${orderRes.order_number} placed!`);
             navigate(`/customer-dashboard?order=${encodeURIComponent(orderRes.order_number)}`);
         } catch (err) {
+            setStatusBanner({ type: 'danger', text: err.message || 'Could not place order. Your cart items are still saved — please retry.', retryable: true });
             showToast(err.message || 'Could not place order.', 'error');
         } finally {
             setSubmitting(false);
@@ -177,7 +180,14 @@ export default function CheckoutPage() {
 
                     <div className="alert alert-warning">{t('test_mode_notice')}</div>
 
-                    {statusBanner && <div className={`alert alert-${statusBanner.type}`}>{statusBanner.text}</div>}
+                    {statusBanner && (
+                        <div className={`alert alert-${statusBanner.type}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                            <span>{statusBanner.text}</span>
+                            {statusBanner.retryable && (
+                                <button type="button" className="btn btn-sm btn-outline" onClick={handleSubmit} disabled={submitting}>↻ Retry</button>
+                            )}
+                        </div>
+                    )}
 
                     {!profile && isOnline && (
                         <div className="alert alert-info">
@@ -230,6 +240,7 @@ export default function CheckoutPage() {
                                     <option value="chapa_sandbox">Chapa Sandbox (Test Mode)</option>
                                     <option value="telebirr_sandbox">Telebirr via Chapa Sandbox (Test Mode)</option>
                                     <option value="cbe_birr_sandbox">CBE Birr via Chapa Sandbox (Test Mode)</option>
+                                    <option value="wallet_test">Internal Test Wallet (Balance: {formatEtb(walletBalance)})</option>
                                 </select>
                             </div>
 

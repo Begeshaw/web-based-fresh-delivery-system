@@ -201,7 +201,25 @@ async function getMyWalletLedger(userSupabase, userId) {
         .eq('user_id', userId)
         .order('created_at', { ascending: false });
     if (error) throw new AppError(error.message, 400);
-    return data || [];
+    const entries = data || [];
+    const balance = entries.reduce((sum, e) => {
+        const amt = Number(e.amount_etb || 0);
+        return ['credit_test', 'settlement_test', 'refund_test'].includes(e.entry_type) ? sum + amt : sum - amt;
+    }, 0);
+    return { balance_etb: Math.max(0, Math.round(balance * 100) / 100), entries };
 }
 
-module.exports = { initChapaSandbox, verifyChapaSandbox, handleChapaWebhook, getMyWalletLedger };
+async function creditTestWallet(userSupabase, amount, description = 'Test-mode wallet top-up') {
+    const num = Number(amount);
+    if (!Number.isFinite(num) || num <= 0 || num > 50000) {
+        throw new AppError('Test credit amount must be between 1 and 50,000 ETB.', 400);
+    }
+    const { data, error } = await userSupabase.rpc('credit_test_wallet', {
+        p_amount: num,
+        p_description: description
+    });
+    if (error) throw new AppError(error.message, 400);
+    return data;
+}
+
+module.exports = { initChapaSandbox, verifyChapaSandbox, handleChapaWebhook, getMyWalletLedger, creditTestWallet };

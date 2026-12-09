@@ -330,6 +330,15 @@ GRANT EXECUTE ON FUNCTION public.admin_assign_delivery(UUID, UUID) TO authentica
 REVOKE ALL ON FUNCTION public.admin_verify_farmer(UUID, TEXT, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_verify_farmer(UUID, TEXT, TEXT) TO authenticated, service_role;
 
+REVOKE ALL ON FUNCTION public.admin_verify_delivery(UUID, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_verify_delivery(UUID, TEXT, TEXT) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.credit_test_wallet(NUMERIC, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.credit_test_wallet(NUMERIC, TEXT) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.get_wallet_balance(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_wallet_balance(UUID) TO authenticated, service_role;
+
 REVOKE ALL ON FUNCTION public.admin_get_dashboard_stats() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_get_dashboard_stats() TO authenticated, service_role;
 

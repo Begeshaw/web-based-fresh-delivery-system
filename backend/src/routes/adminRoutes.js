@@ -6,7 +6,9 @@ const router = express.Router();
 
 router.use(requireAuth, requireRole('admin'));
 router.get('/dashboard', adminController.getDashboard);
+router.get('/export-backup', adminController.exportBackup);
 router.patch('/farmers/:id/verify', adminController.verifyFarmer);
+router.patch('/delivery-personnel/:id/verify', adminController.verifyDelivery);
 router.patch('/users/:id/status', adminController.toggleUserStatus);
 router.patch('/products/:id/availability', adminController.toggleProduct);
 router.post('/categories', adminController.createCategory);

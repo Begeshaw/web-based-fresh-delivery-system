@@ -112,8 +112,21 @@ async function main() {
         }
         console.log('✔ All 4 role logins succeeded via POST /api/auth/login');
 
-        // 3. RBAC & Unverified Farmer Enforcement
+        // 3. RBAC, Password Length (NFR-03) & Unverified Farmer Enforcement
+        const shortPw = await req(srv.baseUrl, '/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+                email: 'shortpw@chirofresh.demo',
+                password: '1234567',
+                fullName: 'Short Password User',
+                phone: '+251911000999',
+                role: 'customer'
+            })
+        });
+        assert.strictEqual(shortPw.status, 400);
+
         assert.strictEqual((await req(srv.baseUrl, '/api/admin/dashboard', { token: custToken })).status, 403);
+        assert.strictEqual((await req(srv.baseUrl, '/api/admin/export-backup', { token: custToken })).status, 403);
         assert.strictEqual((await req(srv.baseUrl, '/api/farmer/dashboard', { token: custToken })).status, 403);
         assert.strictEqual((await req(srv.baseUrl, '/api/delivery/dashboard', { token: custToken })).status, 403);
         const pendProd = await req(srv.baseUrl, '/api/products', {
