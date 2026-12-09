@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#f8efd9"/>
+  <circle cx="255" cy="38" r="36" fill="#c9934b" opacity="0.12"/>
+  <circle cx="40" cy="170" r="42" fill="#c9934b" opacity="0.1"/>
+  <ellipse cx="150" cy="105" rx="58" ry="40" fill="#d29b54" stroke="#9f6d2c" stroke-width="4"/><circle cx="132" cy="95" r="3" fill="#7d521c"/><circle cx="168" cy="112" r="3" fill="#7d521c"/>
+  <text x="150" y="182" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#124824">Potato • Dinnicha • ድንች</text>
+</svg>

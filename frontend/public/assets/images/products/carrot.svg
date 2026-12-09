@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#ffeedc"/>
+  <circle cx="255" cy="38" r="36" fill="#f47c20" opacity="0.12"/>
+  <circle cx="40" cy="170" r="42" fill="#f47c20" opacity="0.1"/>
+  <path d="M130 72 L170 72 L150 162 Z" fill="#f47c20" stroke="#c85a08" stroke-width="4" stroke-linejoin="round"/><path d="M150 72 L138 48 M150 72 L150 44 M150 72 L162 48" stroke="#1f8b43" stroke-width="5" stroke-linecap="round"/>
+  <text x="150" y="182" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#124824">Carrot • Kaarotii • ካሮት</text>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#fff0d6"/>
+  <circle cx="255" cy="38" r="36" fill="#f59e0b" opacity="0.12"/>
+  <circle cx="40" cy="170" r="42" fill="#f59e0b" opacity="0.1"/>
+  <path d="M150 62 C182 62 192 98 182 128 C172 156 135 162 122 142 C108 120 118 62 150 62 Z" fill="#fb923c" stroke="#c2410c" stroke-width="4"/><path d="M150 62 Q166 48 180 54" stroke="#1f8b43" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <text x="150" y="182" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#124824">Mango • Maangoo • ማንጎ</text>
+</svg>

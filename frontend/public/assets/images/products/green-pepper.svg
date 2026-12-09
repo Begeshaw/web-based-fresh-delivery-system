@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#e6f6e7"/>
+  <circle cx="255" cy="38" r="36" fill="#1a7f37" opacity="0.12"/>
+  <circle cx="40" cy="170" r="42" fill="#1a7f37" opacity="0.1"/>
+  <path d="M132 72 C122 98 126 142 152 162 C172 138 176 98 164 72 Z" fill="#25a244" stroke="#125d27" stroke-width="4"/><path d="M148 72 L152 52" stroke="#125d27" stroke-width="6" stroke-linecap="round"/>
+  <text x="150" y="182" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#124824">Green Pepper • Qaaraa • ቃሪያ</text>
+</svg>

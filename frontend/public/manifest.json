@@ -1,0 +1,30 @@
+{
+  "name": "chirofreshdelivery",
+  "short_name": "chirofreshdelivery",
+  "description": "Web-Based Fresh Agricultural Product Delivery System for Chiro City, Ethiopia (Oda Bultum University)",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5fbf6",
+  "theme_color": "#124824",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
