@@ -159,7 +159,7 @@ async function main() {
             farmer_id: fp1.id, category_id: catBySlug['root-crops'],
             name: 'Potato', name_om: 'Dinnicha', name_am: 'ድንች',
             description: 'Fresh red-skin highland potatoes harvested this week near Chiro.',
-            image_url: '/assets/images/products/potato.svg', unit: 'kg',
+            image_url: '/assets/images/products/potato.jpg', unit: 'kg',
             price_etb: 45.00, available_quantity: 120, harvest_info: 'Harvested 2 days ago — dry highland soil',
             is_available: true, is_featured: true, is_sample_data: true
         },
@@ -167,7 +167,7 @@ async function main() {
             farmer_id: fp1.id, category_id: catBySlug['vegetables'],
             name: 'Tomato', name_om: 'Timaatima', name_am: 'ቲማቲም',
             description: 'Firm, vine-ripened red tomatoes ideal for stews and fresh salads.',
-            image_url: '/assets/images/products/tomato.svg', unit: 'kg',
+            image_url: '/assets/images/products/tomato.jpg', unit: 'kg',
             price_etb: 55.00, available_quantity: 95, harvest_info: 'Morning harvest — irrigated valley plot',
             is_available: true, is_featured: true, is_sample_data: true
         },
@@ -175,7 +175,7 @@ async function main() {
             farmer_id: fp1.id, category_id: catBySlug['vegetables'],
             name: 'Onion', name_om: 'Shunkurtii Diimaa', name_am: 'ቀይ ሽንኩርት',
             description: 'Aromatic Ethiopian red onions, well-cured and ready for daily cooking.',
-            image_url: '/assets/images/products/onion.svg', unit: 'kg',
+            image_url: '/assets/images/products/onion.jpg', unit: 'kg',
             price_etb: 75.00, available_quantity: 150, harvest_info: 'Cured 5 days ago for shelf freshness',
             is_available: true, is_featured: true, is_sample_data: true
         },
@@ -183,7 +183,7 @@ async function main() {
             farmer_id: fp2.id, category_id: catBySlug['fruits'],
             name: 'Banana', name_om: 'Muuzii', name_am: 'ሙዝ',
             description: 'Sweet naturally ripened bananas packed in clean bunches.',
-            image_url: '/assets/images/products/banana.svg', unit: 'kg',
+            image_url: '/assets/images/products/banana.jpg', unit: 'kg',
             price_etb: 60.00, available_quantity: 80, harvest_info: 'Orchard picked — natural ripening',
             is_available: true, is_featured: true, is_sample_data: true
         },
@@ -191,7 +191,7 @@ async function main() {
             farmer_id: fp1.id, category_id: catBySlug['green-vegetables'],
             name: 'Cabbage', name_om: 'Raafuu Maraa', name_am: 'ጥቅል ጎመን',
             description: 'Crisp green cabbage heads grown without harsh chemical sprays.',
-            image_url: '/assets/images/products/cabbage.svg', unit: 'piece',
+            image_url: '/assets/images/products/cabbage.jpg', unit: 'piece',
             price_etb: 40.00, available_quantity: 65, harvest_info: 'Picked early morning for crispness',
             is_available: true, is_featured: false, is_sample_data: true
         },
@@ -199,7 +199,7 @@ async function main() {
             farmer_id: fp1.id, category_id: catBySlug['root-crops'],
             name: 'Carrot', name_om: 'Kaarotii', name_am: 'ካሮት',
             description: 'Sweet, crunchy orange carrots freshly washed and bunched.',
-            image_url: '/assets/images/products/carrot.svg', unit: 'kg',
+            image_url: '/assets/images/products/carrot.jpg', unit: 'kg',
             price_etb: 50.00, available_quantity: 70, harvest_info: 'Harvested yesterday morning',
             is_available: true, is_featured: false, is_sample_data: true
         },
@@ -207,7 +207,7 @@ async function main() {
             farmer_id: fp1.id, category_id: catBySlug['vegetables'],
             name: 'Green Pepper', name_om: 'Qaaraa Magariisa', name_am: 'ቃሪያ',
             description: 'Fresh spicy green peppers (Qarya) picked directly from Chiro farms.',
-            image_url: '/assets/images/products/green-pepper.svg', unit: 'kg',
+            image_url: '/assets/images/products/green-pepper.jpg', unit: 'kg',
             price_etb: 85.00, available_quantity: 45, harvest_info: 'Freshly picked — high aroma',
             is_available: true, is_featured: true, is_sample_data: true
         },
@@ -215,7 +215,7 @@ async function main() {
             farmer_id: fp2.id, category_id: catBySlug['root-crops'],
             name: 'Garlic', name_om: 'Qullubbii Adii', name_am: 'ነጭ ሽንኩርት',
             description: 'Pungent local white garlic bulbs rich in flavor.',
-            image_url: '/assets/images/products/garlic.svg', unit: 'kg',
+            image_url: '/assets/images/products/garlic.jpg', unit: 'kg',
             price_etb: 140.00, available_quantity: 40, harvest_info: 'Sun-dried local bulbs',
             is_available: true, is_featured: false, is_sample_data: true
         },
@@ -223,7 +223,7 @@ async function main() {
             farmer_id: fp2.id, category_id: catBySlug['fruits'],
             name: 'Mango', name_om: 'Maangoo', name_am: 'ማንጎ',
             description: 'Juicy West Hararghe orchard mangoes bursting with sweetness.',
-            image_url: '/assets/images/products/mango.svg', unit: 'kg',
+            image_url: '/assets/images/products/mango.jpg', unit: 'kg',
             price_etb: 70.00, available_quantity: 85, harvest_info: 'Hand-picked ripe orchard fruit',
             is_available: true, is_featured: true, is_sample_data: true
         },
@@ -231,7 +231,7 @@ async function main() {
             farmer_id: fp2.id, category_id: catBySlug['fruits'],
             name: 'Avocado', name_om: 'Avokaadoo', name_am: 'አቮካዶ',
             description: 'Creamy Hass-type and local avocados ideal for juice and meals.',
-            image_url: '/assets/images/products/avocado.svg', unit: 'kg',
+            image_url: '/assets/images/products/avocado.jpg', unit: 'kg',
             price_etb: 90.00, available_quantity: 60, harvest_info: 'Orchard harvest — creamy texture',
             is_available: true, is_featured: true, is_sample_data: true
         }

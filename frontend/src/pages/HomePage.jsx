@@ -94,22 +94,22 @@ export default function HomePage() {
                         <div className="hero-card">
                             <div className="hero-mosaic">
                                 <Link to="/products?q=Tomato" className="hero-mini-item">
-                                    <img src="/assets/images/products/tomato.svg" alt="Fresh Tomato" />
+                                    <img src="/assets/images/products/tomato.jpg" alt="Fresh Tomato" />
                                     <h4>Tomato</h4>
                                     <span>Vegetables</span>
                                 </Link>
                                 <Link to="/products?q=Avocado" className="hero-mini-item">
-                                    <img src="/assets/images/products/avocado.svg" alt="Fresh Avocado" />
+                                    <img src="/assets/images/products/avocado.jpg" alt="Fresh Avocado" />
                                     <h4>Avocado</h4>
                                     <span>Fruits</span>
                                 </Link>
                                 <Link to="/products?q=Potato" className="hero-mini-item">
-                                    <img src="/assets/images/products/potato.svg" alt="Fresh Potato" />
+                                    <img src="/assets/images/products/potato.jpg" alt="Fresh Potato" />
                                     <h4>Potato</h4>
                                     <span>Root Crops</span>
                                 </Link>
                                 <Link to="/products?q=Cabbage" className="hero-mini-item">
-                                    <img src="/assets/images/products/cabbage.svg" alt="Fresh Cabbage" />
+                                    <img src="/assets/images/products/cabbage.jpg" alt="Fresh Cabbage" />
                                     <h4>Cabbage</h4>
                                     <span>Green Vegetables</span>
                                 </Link>

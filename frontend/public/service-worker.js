@@ -12,16 +12,16 @@ const PRECACHE_ASSETS = [
   '/assets/icons/icon-512.png',
   '/assets/icons/icon.svg',
   '/assets/images/products/default-produce.svg',
-  '/assets/images/products/potato.svg',
-  '/assets/images/products/tomato.svg',
-  '/assets/images/products/onion.svg',
-  '/assets/images/products/banana.svg',
-  '/assets/images/products/cabbage.svg',
-  '/assets/images/products/carrot.svg',
-  '/assets/images/products/green-pepper.svg',
-  '/assets/images/products/garlic.svg',
-  '/assets/images/products/mango.svg',
-  '/assets/images/products/avocado.svg'
+  '/assets/images/products/potato.jpg',
+  '/assets/images/products/tomato.jpg',
+  '/assets/images/products/onion.jpg',
+  '/assets/images/products/banana.jpg',
+  '/assets/images/products/cabbage.jpg',
+  '/assets/images/products/carrot.jpg',
+  '/assets/images/products/green-pepper.jpg',
+  '/assets/images/products/garlic.jpg',
+  '/assets/images/products/mango.jpg',
+  '/assets/images/products/avocado.jpg'
 ];
 
 self.addEventListener('install', (event) => {

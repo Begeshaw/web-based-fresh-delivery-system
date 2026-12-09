@@ -24,16 +24,16 @@ async function runProductTests() {
         async () => {
             const seeder = readProjectFile('scripts/seed-demo-users.js');
             const required = [
-                ['Potato', 'potato.svg'], ['Tomato', 'tomato.svg'], ['Onion', 'onion.svg'],
-                ['Banana', 'banana.svg'], ['Cabbage', 'cabbage.svg'], ['Carrot', 'carrot.svg'],
-                ['Green Pepper', 'green-pepper.svg'], ['Garlic', 'garlic.svg'],
-                ['Mango', 'mango.svg'], ['Avocado', 'avocado.svg']
+                ['Potato', 'potato.jpg'], ['Tomato', 'tomato.jpg'], ['Onion', 'onion.jpg'],
+                ['Banana', 'banana.jpg'], ['Cabbage', 'cabbage.jpg'], ['Carrot', 'carrot.jpg'],
+                ['Green Pepper', 'green-pepper.jpg'], ['Garlic', 'garlic.jpg'],
+                ['Mango', 'mango.jpg'], ['Avocado', 'avocado.jpg']
             ];
-            for (const [name, svg] of required) {
+            for (const [name, img] of required) {
                 assert.ok(seeder.includes(`name: '${name}'`), `Missing sample product: ${name}`);
-                assert.ok(fileExists(`assets/images/products/${svg}`), `Missing SVG asset: ${svg}`);
+                assert.ok(fileExists(`assets/images/products/${img}`), `Missing image asset: ${img}`);
             }
-            return 'All 10 sample products & local SVG assets verified';
+            return 'All 10 sample products & natural JPG photo assets verified';
         }
     );
 
